@@ -117,9 +117,14 @@ service cloud.firestore {
           'subcategory', 'condition', 'manufacturingPeriod', 'yearKnown', 'year',
           'shellMaterial', 'componentMeasurements', 'hardwareAndAccessories',
           'finishAndColor', 'color', 'conservationState', 'originality', 'importantNotes', 'usageMarks', 'isRareOrVintage', 'partZone',
-          'description', 'specs', 'price', 'promotionalPrice', 'paymentConditions', 'commercialStatus', 'showPrice', 'stockQty', 'available',
+          'description', 'specs', 'price', 'priceCents', 'defaultPrice', 'defaultPriceCents',
+          'completePrice', 'completePriceCents', 'shellPackPrice', 'shellPackPriceCents',
+          'promotionalPrice', 'promotionalPriceCents', 'paymentConditions',
+          'supportsShellPack', 'purchaseConfigurations', 'maxNoInterestInstallments', 'maxWithInterestInstallments', 'interestRatePercent',
+          'isProvisionalPrice', 'commercialUpdatedAt',
+          'whatsappCompleteMessage', 'whatsappShellPackMessage', 'commercialStatus', 'showPrice', 'stockQty', 'available',
           'publicationStatus', 'active', 'featured', 'isDemo', 'viewsCount',
-          'imageUrls', 'imageMetadata', 'fieldProvenance', 'createdAt', 'updatedAt', 'updatedBy'
+          'imageUrls', 'imageMetadata', 'videos', 'fieldProvenance', 'createdAt', 'updatedAt', 'updatedBy'
         ])
         && isValidId(data.id)
         && data.name is string && data.name.size() >= 2 && data.name.size() <= 160
@@ -151,8 +156,25 @@ service cloud.firestore {
         && data.description is string && data.description.size() >= 1 && data.description.size() <= 2500
         && (!('specs' in data) || (data.specs is string && data.specs.size() <= 1500))
         && data.price is number && data.price >= 0
+        && (!('priceCents' in data) || (data.priceCents is number && data.priceCents >= 0))
+        && (!('defaultPrice' in data) || (data.defaultPrice is number && data.defaultPrice >= 0))
+        && (!('defaultPriceCents' in data) || (data.defaultPriceCents is number && data.defaultPriceCents >= 0))
+        && (!('completePrice' in data) || (data.completePrice is number && data.completePrice >= 0))
+        && (!('completePriceCents' in data) || (data.completePriceCents is number && data.completePriceCents >= 0))
+        && (!('shellPackPrice' in data) || (data.shellPackPrice is number && data.shellPackPrice >= 0))
+        && (!('shellPackPriceCents' in data) || (data.shellPackPriceCents is number && data.shellPackPriceCents >= 0))
         && (!('promotionalPrice' in data) || (data.promotionalPrice is number && data.promotionalPrice >= 0))
+        && (!('promotionalPriceCents' in data) || (data.promotionalPriceCents is number && data.promotionalPriceCents >= 0))
         && (!('paymentConditions' in data) || (data.paymentConditions is string && data.paymentConditions.size() <= 300))
+        && (!('supportsShellPack' in data) || data.supportsShellPack is bool)
+        && (!('purchaseConfigurations' in data) || (data.purchaseConfigurations is list && data.purchaseConfigurations.size() <= 4))
+        && (!('maxNoInterestInstallments' in data) || (data.maxNoInterestInstallments is number && data.maxNoInterestInstallments >= 1 && data.maxNoInterestInstallments <= 24))
+        && (!('maxWithInterestInstallments' in data) || (data.maxWithInterestInstallments is number && data.maxWithInterestInstallments >= 1 && data.maxWithInterestInstallments <= 36))
+        && (!('interestRatePercent' in data) || (data.interestRatePercent is number && data.interestRatePercent >= 0 && data.interestRatePercent <= 50))
+        && (!('isProvisionalPrice' in data) || data.isProvisionalPrice is bool)
+        && (!('commercialUpdatedAt' in data) || (data.commercialUpdatedAt is string && data.commercialUpdatedAt.size() <= 60))
+        && (!('whatsappCompleteMessage' in data) || (data.whatsappCompleteMessage is string && data.whatsappCompleteMessage.size() <= 600))
+        && (!('whatsappShellPackMessage' in data) || (data.whatsappShellPackMessage is string && data.whatsappShellPackMessage.size() <= 600))
         && (!('commercialStatus' in data) || data.commercialStatus in ['Disponível', 'Reservado', 'Vendido'])
         && data.showPrice is bool
         && data.stockQty is number && data.stockQty >= 0
@@ -168,6 +190,11 @@ service cloud.firestore {
           data.imageMetadata is list
           && data.imageMetadata.size() <= 12
           && (data.imageMetadata.size() == 0 || data.imageMetadata[0] is map)
+        ))
+        && (!('videos' in data) || (
+          data.videos is list
+          && data.videos.size() <= 8
+          && (data.videos.size() == 0 || data.videos[0] is map)
         ))
         && (!('fieldProvenance' in data) || (data.fieldProvenance is map && data.fieldProvenance.size() <= 30))
         && data.createdAt is timestamp

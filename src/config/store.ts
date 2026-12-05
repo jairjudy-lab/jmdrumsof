@@ -14,6 +14,15 @@ export const STORE_INFO = {
   bootstrapAdminEmail: 'gabrielsommer00@gmail.com',
 } as const;
 
+export const DEFAULT_COMMERCIAL_CONFIG = {
+  defaultPriceBRL: 3000,
+  defaultPriceCents: 300000,
+  maxNoInterestInstallments: 3,
+  maxWithInterestInstallments: 10,
+  interestRatePercent: undefined as number | undefined,
+  shellPackStatus: 'sob_consulta' as const,
+} as const;
+
 export const VALIDATION_LIMITS = {
   idPattern: /^[a-zA-Z0-9_-]+$/,
   idMaxLength: 128,

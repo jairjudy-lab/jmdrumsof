@@ -4,6 +4,7 @@ import {
   BarChart3,
   ExternalLink,
   FileText,
+  Film,
   FolderPlus,
   ImagePlus,
   Layers,
@@ -59,6 +60,7 @@ import type {
   PartZone,
   Product,
   ProductCondition,
+  ProductVideo,
   Quote,
   QuoteStatus,
   ServiceOrder,
@@ -66,6 +68,14 @@ import type {
   UserProfile,
   UserRole,
 } from '@/src/types/domain';
+import {
+  DEFAULT_MAX_NO_INTEREST_INSTALLMENTS,
+  DEFAULT_MAX_WITH_INTEREST_INSTALLMENTS,
+  DEFAULT_PRODUCT_PRICE_BRL,
+  DEFAULT_PRODUCT_PRICE_CENTS,
+  isProductShellPackCompatible,
+  reaisToCents,
+} from '@/src/utils/pricing';
 import { buildWhatsAppUrl } from '@/src/utils/whatsapp';
 
 type AdminTab =
@@ -112,18 +122,32 @@ export function AdminPage() {
   const [prodPartZone, setProdPartZone] = useState<PartZone>('bumbo');
   const [prodDesc, setProdDesc] = useState('');
   const [prodSpecs, setProdSpecs] = useState('');
-  const [prodPrice, setProdPrice] = useState('0');
+  const [prodPrice, setProdPrice] = useState(String(DEFAULT_PRODUCT_PRICE_BRL));
   const [prodPromoPrice, setProdPromoPrice] = useState('');
+  const [prodShellPackPrice, setProdShellPackPrice] = useState('');
+  const [prodSupportsShellPack, setProdSupportsShellPack] = useState(true);
+  const [prodIsProvisional, setProdIsProvisional] = useState(true);
+  const [prodMaxNoInterest, setProdMaxNoInterest] = useState(
+    String(DEFAULT_MAX_NO_INTEREST_INSTALLMENTS),
+  );
+  const [prodMaxWithInterest, setProdMaxWithInterest] = useState(
+    String(DEFAULT_MAX_WITH_INTEREST_INSTALLMENTS),
+  );
+  const [prodInterestRate, setProdInterestRate] = useState('');
   const [prodPaymentConditions, setProdPaymentConditions] = useState('');
   const [prodCommercialStatus, setProdCommercialStatus] =
     useState<CommercialStatus>('Disponível');
-  const [prodShowPrice, setProdShowPrice] = useState(false);
+  const [prodShowPrice, setProdShowPrice] = useState(true);
   const [prodStock, setProdStock] = useState('1');
   const [prodAvailable, setProdAvailable] = useState(true);
   const [prodActive, setProdActive] = useState(true);
   const [prodFeatured, setProdFeatured] = useState(false);
   const [prodImgUrl, setProdImgUrl] = useState('');
   const [prodImages, setProdImages] = useState<string[]>([]);
+  const [prodVideoUrl, setProdVideoUrl] = useState('');
+  const [prodVideoTitle, setProdVideoTitle] = useState('Conheça esta bateria em detalhes');
+  const [prodVideoPosterUrl, setProdVideoPosterUrl] = useState('');
+  const [prodVideos, setProdVideos] = useState<ProductVideo[]>([]);
   const [prodEditingSource, setProdEditingSource] = useState<Product | null>(null);
   const [savingProd, setSavingProd] = useState(false);
 
@@ -328,17 +352,27 @@ export function AdminPage() {
     setProdPartZone('bumbo');
     setProdDesc('');
     setProdSpecs('');
-    setProdPrice('0');
+    setProdPrice(String(DEFAULT_PRODUCT_PRICE_BRL));
     setProdPromoPrice('');
+    setProdShellPackPrice('');
+    setProdSupportsShellPack(true);
+    setProdIsProvisional(true);
+    setProdMaxNoInterest(String(DEFAULT_MAX_NO_INTEREST_INSTALLMENTS));
+    setProdMaxWithInterest(String(DEFAULT_MAX_WITH_INTEREST_INSTALLMENTS));
+    setProdInterestRate('');
     setProdPaymentConditions('');
     setProdCommercialStatus('Disponível');
-    setProdShowPrice(false);
+    setProdShowPrice(true);
     setProdStock('1');
     setProdAvailable(true);
     setProdActive(true);
     setProdFeatured(false);
     setProdImages([]);
     setProdImgUrl('');
+    setProdVideos([]);
+    setProdVideoUrl('');
+    setProdVideoTitle('Conheça esta bateria em detalhes');
+    setProdVideoPosterUrl('');
   };
 
   const startEditProduct = (p: Product) => {
@@ -356,18 +390,29 @@ export function AdminPage() {
     setProdPartZone(p.partZone);
     setProdDesc(p.description);
     setProdSpecs(p.specs || '');
-    setProdPrice(String(p.price));
+    setProdPrice(String(p.completePrice ?? (p.price > 0 ? p.price : DEFAULT_PRODUCT_PRICE_BRL)));
     setProdPromoPrice(p.promotionalPrice ? String(p.promotionalPrice) : '');
+    setProdShellPackPrice(p.shellPackPrice ? String(p.shellPackPrice) : '');
+    setProdSupportsShellPack(isProductShellPackCompatible(p));
+    setProdIsProvisional(Boolean(p.isProvisionalPrice));
+    setProdMaxNoInterest(
+      String(p.maxNoInterestInstallments ?? DEFAULT_MAX_NO_INTEREST_INSTALLMENTS),
+    );
+    setProdMaxWithInterest(
+      String(p.maxWithInterestInstallments ?? DEFAULT_MAX_WITH_INTEREST_INSTALLMENTS),
+    );
+    setProdInterestRate(p.interestRatePercent ? String(p.interestRatePercent) : '');
     setProdPaymentConditions(p.paymentConditions || '');
     setProdCommercialStatus(
       p.commercialStatus || (p.available ? 'Disponível' : 'Reservado'),
     );
-    setProdShowPrice(p.showPrice);
+    setProdShowPrice(p.showPrice ?? true);
     setProdStock(String(p.stockQty));
     setProdAvailable(p.available);
     setProdActive(p.active);
     setProdFeatured(p.featured);
     setProdImages(p.imageUrls || []);
+    setProdVideos(p.videos || []);
   };
 
   const handleUploadProductPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -397,6 +442,20 @@ export function AdminPage() {
       const id = editingProductId || generateSafeId('prod');
       const isNewInFirestore = !editingProductId || !firestoreIdSet.has(editingProductId);
       const promoNum = prodPromoPrice.trim() ? Number(prodPromoPrice) : undefined;
+      const rawPriceNum = Number(prodPrice) || 0;
+      const hasCustomPrice = rawPriceNum > 0;
+      const basePriceNum = hasCustomPrice ? rawPriceNum : DEFAULT_PRODUCT_PRICE_BRL;
+      const shellPackNum = prodShellPackPrice.trim() ? Number(prodShellPackPrice) : undefined;
+      const interestRateNum = prodInterestRate.trim() ? Number(prodInterestRate) : undefined;
+      const canShellPack =
+        prodSupportsShellPack &&
+        isProductShellPackCompatible({
+          categoryName: catObj.name,
+          subcategory: prodEditingSource?.subcategory,
+          name: prodName,
+          supportsShellPack: prodSupportsShellPack,
+        });
+
       await saveProductAdmin(
         {
           id,
@@ -424,11 +483,36 @@ export function AdminPage() {
           partZone: prodPartZone,
           description: prodDesc,
           specs: prodSpecs || undefined,
-          price: Number(prodPrice) || 0,
+          price: basePriceNum,
+          priceCents: reaisToCents(basePriceNum),
+          defaultPrice: DEFAULT_PRODUCT_PRICE_BRL,
+          defaultPriceCents: DEFAULT_PRODUCT_PRICE_CENTS,
+          completePrice: basePriceNum,
+          completePriceCents: reaisToCents(basePriceNum),
+          shellPackPrice:
+            canShellPack && shellPackNum && shellPackNum > 0 ? shellPackNum : undefined,
+          shellPackPriceCents:
+            canShellPack && shellPackNum && shellPackNum > 0
+              ? reaisToCents(shellPackNum)
+              : undefined,
           promotionalPrice: promoNum && promoNum > 0 ? promoNum : undefined,
+          promotionalPriceCents:
+            promoNum && promoNum > 0 ? reaisToCents(promoNum) : undefined,
           paymentConditions: prodPaymentConditions.trim() || undefined,
+          supportsShellPack: canShellPack,
+          purchaseConfigurations: canShellPack ? ['complete', 'shell_pack'] : ['complete'],
+          maxNoInterestInstallments:
+            Number(prodMaxNoInterest) || DEFAULT_MAX_NO_INTEREST_INSTALLMENTS,
+          maxWithInterestInstallments:
+            Number(prodMaxWithInterest) || DEFAULT_MAX_WITH_INTEREST_INSTALLMENTS,
+          interestRatePercent:
+            interestRateNum && interestRateNum > 0 ? interestRateNum : undefined,
+          isProvisionalPrice: hasCustomPrice ? prodIsProvisional : true,
+          commercialUpdatedAt: new Date().toISOString(),
+          whatsappCompleteMessage: prodEditingSource?.whatsappCompleteMessage,
+          whatsappShellPackMessage: prodEditingSource?.whatsappShellPackMessage,
           commercialStatus: prodCommercialStatus,
-          showPrice: prodShowPrice,
+          showPrice: hasCustomPrice ? prodShowPrice : true,
           stockQty: Number(prodStock) || 0,
           available: prodCommercialStatus === 'Disponível' ? prodAvailable : false,
           publicationStatus: prodActive ? 'publicado' : 'rascunho',
@@ -437,6 +521,7 @@ export function AdminPage() {
           isDemo: false,
           imageUrls: prodImages,
           imageMetadata: prodEditingSource?.imageMetadata,
+          videos: prodVideos.length > 0 ? prodVideos : undefined,
           fieldProvenance: prodEditingSource?.fieldProvenance,
           updatedBy: actor.uid,
         },
@@ -931,7 +1016,20 @@ export function AdminPage() {
                 <label className="block text-xs text-zinc-400 mb-1">Categoria</label>
                 <select
                   value={prodCatId}
-                  onChange={(e) => setProdCatId(e.target.value)}
+                  onChange={(e) => {
+                    const nextId = e.target.value;
+                    setProdCatId(nextId);
+                    const nextCat = categories.find((c) => c.id === nextId);
+                    if (nextCat) {
+                      const compatible = isProductShellPackCompatible({
+                        categoryName: nextCat.name,
+                      });
+                      setProdSupportsShellPack(compatible);
+                      if (!compatible) {
+                        setProdShellPackPrice('');
+                      }
+                    }
+                  }}
                   className="w-full px-3 py-2 rounded bg-zinc-950 border border-zinc-800 text-sm text-white"
                 >
                   {categories.map((c) => (
@@ -984,13 +1082,22 @@ export function AdminPage() {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs text-zinc-400 mb-1">Preço de venda (R$)</label>
+                <label className="block text-xs text-zinc-400 mb-1">
+                  Preço à vista (vazio/0 = R$ 3.000,00)
+                </label>
                 <input
                   type="number"
                   min={0}
                   step="0.01"
                   value={prodPrice}
-                  onChange={(e) => setProdPrice(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setProdPrice(val);
+                    const num = Number(val);
+                    if (num > 0 && num !== DEFAULT_PRODUCT_PRICE_BRL) {
+                      setProdIsProvisional(false);
+                    }
+                  }}
                   className="w-full px-3 py-2 rounded bg-zinc-950 border border-zinc-800 text-sm text-white tabular-nums"
                 />
               </div>
@@ -1006,6 +1113,17 @@ export function AdminPage() {
                   className="w-full px-3 py-2 rounded bg-zinc-950 border border-zinc-800 text-sm text-white tabular-nums"
                 />
               </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-300">
+              <label className="inline-flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={prodIsProvisional}
+                  onChange={(e) => setProdIsProvisional(e.target.checked)}
+                />
+                Preço provisório (valor padrão de referência)
+              </label>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -1045,9 +1163,83 @@ export function AdminPage() {
                 type="text"
                 value={prodPaymentConditions}
                 onChange={(e) => setProdPaymentConditions(e.target.value)}
-                placeholder="Ex: À vista com desconto ou em até 12x no cartão"
+                placeholder="Ex: À vista ou em até 3x sem juros · 10x com juros"
                 className="w-full px-3 py-2 rounded bg-zinc-950 border border-zinc-800 text-xs text-white"
               />
+            </div>
+
+            <div className="p-3 rounded-lg border border-zinc-800 bg-zinc-950/60 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                  Configurações e Parcelamento
+                </span>
+                <label className="inline-flex items-center gap-1.5 text-xs text-zinc-300">
+                  <input
+                    type="checkbox"
+                    checked={prodSupportsShellPack}
+                    onChange={(e) => setProdSupportsShellPack(e.target.checked)}
+                  />
+                  Opção Shell Pack (baterias)
+                </label>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] text-zinc-400 mb-1">
+                    Valor Shell Pack (opcional)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    disabled={!prodSupportsShellPack}
+                    value={prodShellPackPrice}
+                    onChange={(e) => setProdShellPackPrice(e.target.value)}
+                    placeholder="Vazio = sob consulta"
+                    className="w-full px-3 py-1.5 rounded bg-zinc-950 border border-zinc-800 text-xs text-white tabular-nums disabled:opacity-50"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-zinc-400 mb-1">
+                    Juros mensal % (opcional)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={50}
+                    step="0.01"
+                    value={prodInterestRate}
+                    onChange={(e) => setProdInterestRate(e.target.value)}
+                    placeholder="Vazio = não simular"
+                    className="w-full px-3 py-1.5 rounded bg-zinc-950 border border-zinc-800 text-xs text-white tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-zinc-400 mb-1">
+                    Máx. parcelas sem juros
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={24}
+                    value={prodMaxNoInterest}
+                    onChange={(e) => setProdMaxNoInterest(e.target.value)}
+                    className="w-full px-3 py-1.5 rounded bg-zinc-950 border border-zinc-800 text-xs text-white tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] text-zinc-400 mb-1">
+                    Máx. parcelas com juros
+                  </label>
+                  <input
+                    type="number"
+                    min={2}
+                    max={36}
+                    value={prodMaxWithInterest}
+                    onChange={(e) => setProdMaxWithInterest(e.target.value)}
+                    className="w-full px-3 py-1.5 rounded bg-zinc-950 border border-zinc-800 text-xs text-white tabular-nums"
+                  />
+                </div>
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -1146,6 +1338,88 @@ export function AdminPage() {
                 <p className="text-[11px] text-zinc-400 tabular-nums">
                   {prodImages.length} imagem(ns) vinculada(s)
                 </p>
+              )}
+            </div>
+
+            <div className="space-y-2 pt-1 border-t border-zinc-800/80">
+              <label className="flex items-center gap-1.5 text-xs text-zinc-400">
+                <Film className="w-3.5 h-3.5 text-cyan-400" />
+                Vídeos do produto (opcional · MP4)
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={prodVideoTitle}
+                  onChange={(e) => setProdVideoTitle(e.target.value)}
+                  placeholder="Título do vídeo (ex.: Conheça esta bateria em detalhes)"
+                  className="px-3 py-1.5 rounded bg-zinc-950 border border-zinc-800 text-xs text-white"
+                />
+                <input
+                  type="text"
+                  value={prodVideoPosterUrl}
+                  onChange={(e) => setProdVideoPosterUrl(e.target.value)}
+                  placeholder="URL da imagem de pré-visualização (opcional)"
+                  className="px-3 py-1.5 rounded bg-zinc-950 border border-zinc-800 text-xs text-white"
+                />
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={prodVideoUrl}
+                  onChange={(e) => setProdVideoUrl(e.target.value)}
+                  placeholder="URL do vídeo MP4 (ex.: /assets/aistudio/...mp4 ou https://...)"
+                  className="flex-1 px-3 py-1.5 rounded bg-zinc-950 border border-zinc-800 text-xs text-white"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!prodVideoUrl.trim()) return;
+                    setProdVideos((prev) => [
+                      ...prev,
+                      {
+                        id: generateSafeId('video'),
+                        url: prodVideoUrl.trim(),
+                        title: prodVideoTitle.trim() || 'Conheça este instrumento em detalhes',
+                        posterUrl: prodVideoPosterUrl.trim() || undefined,
+                        mimeType: 'video/mp4',
+                        sortOrder: prev.length,
+                        positionInGallery: 1 + prev.length,
+                        autoplayWhenVisible: true,
+                        mutedByDefault: true,
+                        loop: true,
+                      },
+                    ]);
+                    setProdVideoUrl('');
+                    setProdVideoPosterUrl('');
+                  }}
+                  className="px-3 py-1.5 rounded bg-zinc-800 hover:bg-zinc-700 text-xs text-white"
+                >
+                  Adicionar vídeo
+                </button>
+              </div>
+              {prodVideos.length > 0 && (
+                <div className="space-y-1.5">
+                  {prodVideos.map((vid, idx) => (
+                    <div
+                      key={`${vid.url}-${idx}`}
+                      className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded bg-zinc-950 border border-zinc-800 text-[11px] text-zinc-300"
+                    >
+                      <span className="truncate">
+                        {vid.title} · <span className="text-zinc-500">{vid.url}</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setProdVideos((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        className="text-red-400 hover:text-red-300 shrink-0"
+                        title="Remover vídeo"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
 
@@ -1274,9 +1548,14 @@ export function AdminPage() {
 
                       <div className="flex items-center gap-2 shrink-0">
                         <span className="font-mono text-xs text-zinc-200 tabular-nums mr-2">
-                          {p.showPrice && p.price > 0
-                            ? formatCurrencyBRL(p.promotionalPrice && p.promotionalPrice > 0 ? p.promotionalPrice : p.price)
-                            : 'Sob consulta'}
+                          {formatCurrencyBRL(
+                            p.promotionalPrice && p.promotionalPrice > 0
+                              ? p.promotionalPrice
+                              : p.price > 0
+                                ? p.price
+                                : DEFAULT_PRODUCT_PRICE_BRL,
+                          )}
+                          {p.isProvisionalPrice ? ' (Provisório)' : ''}
                         </span>
                         <button
                           type="button"

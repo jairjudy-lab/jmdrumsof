@@ -15,6 +15,11 @@ interface BuildWhatsAppParams {
   brand?: string;
   model?: string;
   condition?: string;
+  configurationLabel?: string;
+  formattedPrice?: string;
+  directMessage?: string;
+  productUrl?: string;
+  isProvisionalPrice?: boolean;
   protocol?: string;
   instrumentType?: string;
   originScreen?: string;
@@ -26,23 +31,70 @@ export function buildWhatsAppUrl(params: BuildWhatsAppParams): string {
   const cleanPhone = (params.targetPhone || STORE_INFO.whatsappNumber).replace(/\D/g, '');
   const phone = cleanPhone.startsWith('55') ? cleanPhone : `55${cleanPhone}`;
 
+  if (params.directMessage && params.directMessage.trim()) {
+    const baseDirect = params.directMessage.trim();
+    const fullDirect =
+      params.productUrl && !baseDirect.includes(params.productUrl)
+        ? `${baseDirect}\nLink do produto: ${params.productUrl}`
+        : baseDirect;
+    const encodedDirect = encodeURIComponent(fullDirect);
+    return `https://wa.me/${phone}?text=${encodedDirect}`;
+  }
+
   const lines: string[] = [];
 
   switch (params.context) {
-    case 'product_interest':
-      lines.push('Olá, equipe JM Drums ABC! Tenho interesse em um item do catálogo:');
-      if (params.productName) lines.push(`Produto: ${params.productName}`);
+    case 'product_interest': {
+      const priceText = params.formattedPrice
+        ? `, anunciada por ${params.formattedPrice}`
+        : '';
+      const configText = params.configurationLabel
+        ? ` na configuração ${params.configurationLabel}`
+        : '';
+      if (params.productName) {
+        lines.push(
+          `Olá! Estou acessando o catálogo da JM DRUMS ABC e tenho interesse em ${params.productName}${configText}${priceText}. Gostaria de consultar a disponibilidade e as condições de pagamento.`,
+        );
+      } else {
+        lines.push('Olá, equipe JM Drums ABC! Tenho interesse em um item do catálogo:');
+      }
       if (params.brand || params.model) {
         lines.push(`Marca/Modelo: ${[params.brand, params.model].filter(Boolean).join(' ')}`);
       }
+      if (params.configurationLabel) {
+        lines.push(`Configuração selecionada: ${params.configurationLabel}`);
+      }
+      if (params.formattedPrice) {
+        lines.push(`Valor anunciado: ${params.formattedPrice}`);
+      }
       if (params.condition) lines.push(`Condição: ${params.condition}`);
+      if (params.isProvisionalPrice) {
+        lines.push(
+          'Observação: Produto com preço provisório de referência — gostaria de confirmar o valor antes de concluir a negociação.',
+        );
+      }
+      if (params.productUrl) {
+        lines.push(`Link do produto: ${params.productUrl}`);
+      }
       break;
+    }
 
     case 'availability_check':
-      lines.push('Olá, equipe JM Drums ABC! Gostaria de confirmar a disponibilidade atual:');
+      lines.push('Olá! Estou acessando o catálogo da JM DRUMS ABC e gostaria de consultar a disponibilidade e as condições de pagamento:');
       if (params.productName) lines.push(`Item: ${params.productName}`);
       if (params.brand || params.model) {
         lines.push(`Marca/Modelo: ${[params.brand, params.model].filter(Boolean).join(' ')}`);
+      }
+      if (params.configurationLabel) lines.push(`Configuração selecionada: ${params.configurationLabel}`);
+      if (params.formattedPrice) lines.push(`Valor: ${params.formattedPrice}`);
+      if (params.condition) lines.push(`Condição: ${params.condition}`);
+      if (params.isProvisionalPrice) {
+        lines.push(
+          'Observação: Produto com preço provisório de referência — gostaria de confirmar o valor antes de concluir a negociação.',
+        );
+      }
+      if (params.productUrl) {
+        lines.push(`Link do produto: ${params.productUrl}`);
       }
       break;
 
@@ -78,7 +130,7 @@ export function buildWhatsAppUrl(params: BuildWhatsAppParams): string {
       break;
   }
 
-  if (params.originScreen) {
+  if (params.originScreen && params.context !== 'product_interest') {
     lines.push(`Origem: ${params.originScreen}`);
   }
 

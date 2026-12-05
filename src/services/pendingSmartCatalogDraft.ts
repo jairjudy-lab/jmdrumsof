@@ -1,4 +1,18 @@
-import type { Product, SmartCatalogAnalysis } from '@/src/types/domain';
+import type {
+  CommercialStatus,
+  Product,
+  ProductVideo,
+  PurchaseConfigurationType,
+  SmartCatalogAnalysis,
+} from '@/src/types/domain';
+import {
+  DEFAULT_MAX_NO_INTEREST_INSTALLMENTS,
+  DEFAULT_MAX_WITH_INTEREST_INSTALLMENTS,
+  DEFAULT_PRODUCT_PRICE_BRL,
+  DEFAULT_PRODUCT_PRICE_CENTS,
+  isProductShellPackCompatible,
+  reaisToCents,
+} from '@/src/utils/pricing';
 
 export interface StagedPhotoSpec {
   url: string;
@@ -8,6 +22,23 @@ export interface StagedPhotoSpec {
   resolutionLabel: string;
 }
 
+export interface StagedCommercialPricing {
+  price: number;
+  completePrice?: number;
+  shellPackPrice?: number;
+  showPrice: boolean;
+  commercialStatus?: CommercialStatus;
+  available?: boolean;
+  supportsShellPack?: boolean;
+  purchaseConfigurations?: PurchaseConfigurationType[];
+  maxNoInterestInstallments?: number;
+  maxWithInterestInstallments?: number;
+  interestRatePercent?: number;
+  paymentConditions?: string;
+  whatsappCompleteMessage?: string;
+  whatsappShellPackMessage?: string;
+}
+
 export interface StagedSmartCatalogDraft {
   stagedKey: string;
   suggestedProductId: string;
@@ -15,7 +46,9 @@ export interface StagedSmartCatalogDraft {
   suggestedCategoryId: string;
   technicalSheet: string;
   photos: StagedPhotoSpec[];
+  videos?: ProductVideo[];
   analysis: SmartCatalogAnalysis;
+  commercialPricing?: StagedCommercialPricing;
 }
 
 export const PENDING_LUDWIG_METALLIC_GREEN_STAGE: StagedSmartCatalogDraft = {
@@ -193,10 +226,6 @@ ORIGINALIDADE E CONSERVAÇÃO
         field: 'Profundidade de bumbo, tons e surdo',
         reason: 'Apenas os diâmetros (22", 12", 13" e 16") foram informados; mantidos sem estimativa.',
       },
-      {
-        field: 'Preço de venda (R$)',
-        reason: 'Valor editável em aberto ("Valor sob consulta") até definição administrativa.',
-      },
     ],
     divergences: [],
     fieldProvenance: {
@@ -253,6 +282,23 @@ ORIGINALIDADE E CONSERVAÇÃO
         note: 'Descrição comercial curta baseada exclusivamente nos dados documentados.',
       },
     },
+  },
+  commercialPricing: {
+    price: 4500,
+    completePrice: 4500,
+    showPrice: true,
+    commercialStatus: 'Disponível',
+    available: true,
+    supportsShellPack: true,
+    purchaseConfigurations: ['complete', 'shell_pack'],
+    maxNoInterestInstallments: 3,
+    maxWithInterestInstallments: 10,
+    paymentConditions:
+      'À vista R$ 4.500,00 · Em até 3x sem juros · Ou em até 10x com acréscimo de juros',
+    whatsappCompleteMessage:
+      'Olá! Estou acessando o catálogo da JM DRUMS ABC e tenho interesse na bateria Ludwig Metallic Green anos 90 completa, anunciada por R$ 4.500,00 à vista. Gostaria de consultar a disponibilidade e as condições de pagamento.',
+    whatsappShellPackMessage:
+      'Olá! Estou acessando o catálogo da JM DRUMS ABC e gostaria de consultar o valor da bateria Ludwig Metallic Green anos 90 na configuração Shell Pack, somente os tambores, e suas condições de pagamento.',
   },
 };
 
@@ -1707,11 +1753,6 @@ FERRAGENS E COMPONENTES
     ],
     missingFields: [
       {
-        field: 'Preço de venda (R$)',
-        reason:
-          'Valor não informado na ficha técnica; o anúncio ficará como "Valor sob consulta" até definição administrativa.',
-      },
-      {
         field: 'Ano exato de fabricação',
         reason: 'Informada apenas a década ("Década de 2020").',
       },
@@ -1792,6 +1833,23 @@ FERRAGENS E COMPONENTES
         note: 'Redigida exclusivamente com base nos dados documentados e visíveis.',
       },
     },
+  },
+  commercialPricing: {
+    price: 4490,
+    completePrice: 4490,
+    showPrice: true,
+    commercialStatus: 'Disponível',
+    available: true,
+    supportsShellPack: true,
+    purchaseConfigurations: ['complete', 'shell_pack'],
+    maxNoInterestInstallments: 3,
+    maxWithInterestInstallments: 10,
+    paymentConditions:
+      'À vista R$ 4.490,00 · Em até 3x sem juros · Ou em até 10x com acréscimo de juros',
+    whatsappCompleteMessage:
+      'Olá! Estou acessando o catálogo da JM DRUMS ABC e tenho interesse na bateria Odery inRock 5 peças, revestimento especial branco, anunciada por R$ 4.490,00. Gostaria de consultar a disponibilidade e as condições de pagamento.',
+    whatsappShellPackMessage:
+      'Olá! Estou acessando o catálogo da JM DRUMS ABC e gostaria de consultar o valor da bateria Odery inRock branca na configuração Shell Pack, somente os tambores, e suas condições de pagamento.',
   },
 };
 
@@ -1879,6 +1937,22 @@ ORIGINALIDADE E CONSERVAÇÃO
         'Detalhe aproximado do acabamento laqueado verde sobre madeira, canecas em formato retangular, ferragens cromadas e badge original Mapex no casco.',
       isPrimary: false,
       resolutionLabel: '720×960px (Original)',
+    },
+  ],
+  videos: [
+    {
+      id: 'video-mapex-vintage-1990-detalhes',
+      url: '/assets/aistudio/Product_presentation_video_showcase_ab0d28cb_0c473130.mp4',
+      title: 'Conheça esta bateria em detalhes',
+      posterUrl: '/assets/aistudio/mapex_vintage_1990_video_poster.jpg',
+      mimeType: 'video/mp4',
+      sortOrder: 0,
+      positionInGallery: 1,
+      autoplayWhenVisible: true,
+      mutedByDefault: true,
+      loop: true,
+      notes:
+        'Conheça esta bateria em detalhes — apresentação em vídeo da Mapex Vintage Anos 90 laqueada verde no showroom JM Drums ABC.',
     },
   ],
   analysis: {
@@ -2063,6 +2137,35 @@ export function stagedDraftToCatalogProduct(stage: StagedSmartCatalogDraft): Pro
   const orderedPhotos = [...stage.photos].sort((a, b) =>
     a.isPrimary === b.isPrimary ? 0 : a.isPrimary ? -1 : 1,
   );
+  const pricing = stage.commercialPricing;
+  const hasExplicitPrice = typeof pricing?.price === 'number' && pricing.price > 0;
+  const resolvedPrice = hasExplicitPrice ? pricing.price : DEFAULT_PRODUCT_PRICE_BRL;
+  const resolvedPriceCents = hasExplicitPrice
+    ? reaisToCents(pricing.price)
+    : DEFAULT_PRODUCT_PRICE_CENTS;
+  const resolvedCompletePrice =
+    typeof pricing?.completePrice === 'number' && pricing.completePrice > 0
+      ? pricing.completePrice
+      : resolvedPrice;
+  const resolvedCompleteCents = reaisToCents(resolvedCompletePrice);
+  const resolvedShellPackCents =
+    typeof pricing?.shellPackPrice === 'number' && pricing.shellPackPrice > 0
+      ? reaisToCents(pricing.shellPackPrice)
+      : undefined;
+
+  const supportsShellPack =
+    pricing?.supportsShellPack ??
+    isProductShellPackCompatible({
+      categoryName: stage.analysis.categoryName,
+      subcategory: stage.analysis.subcategory,
+      name: stage.analysis.name,
+      supportsShellPack: undefined,
+      purchaseConfigurations: pricing?.purchaseConfigurations,
+    });
+  const purchaseConfigurations: PurchaseConfigurationType[] =
+    pricing?.purchaseConfigurations ??
+    (supportsShellPack ? ['complete', 'shell_pack'] : ['complete']);
+
   return {
     id: stage.suggestedProductId,
     name: stage.analysis.name,
@@ -2089,11 +2192,42 @@ export function stagedDraftToCatalogProduct(stage: StagedSmartCatalogDraft): Pro
     partZone: stage.analysis.partZone,
     description: stage.analysis.commercialDescription,
     specs: stage.analysis.specsSummary,
-    price: 0,
-    commercialStatus: 'Disponível',
-    showPrice: false,
+    price: resolvedPrice,
+    priceCents: resolvedPriceCents,
+    defaultPrice: DEFAULT_PRODUCT_PRICE_BRL,
+    defaultPriceCents: DEFAULT_PRODUCT_PRICE_CENTS,
+    completePrice: resolvedCompletePrice,
+    completePriceCents: resolvedCompleteCents,
+    ...(pricing?.shellPackPrice !== undefined
+      ? {
+          shellPackPrice: pricing.shellPackPrice,
+          shellPackPriceCents: resolvedShellPackCents,
+        }
+      : {}),
+    paymentConditions:
+      pricing?.paymentConditions ||
+      'À vista R$ 3.000,00 · Em até 3x sem juros · Ou em até 10x com acréscimo de juros',
+    supportsShellPack,
+    purchaseConfigurations,
+    maxNoInterestInstallments:
+      pricing?.maxNoInterestInstallments ?? DEFAULT_MAX_NO_INTEREST_INSTALLMENTS,
+    maxWithInterestInstallments:
+      pricing?.maxWithInterestInstallments ?? DEFAULT_MAX_WITH_INTEREST_INSTALLMENTS,
+    ...(pricing?.interestRatePercent !== undefined
+      ? { interestRatePercent: pricing.interestRatePercent }
+      : {}),
+    isProvisionalPrice: !hasExplicitPrice,
+    commercialUpdatedAt: '2026-12-05T12:12:00Z',
+    ...(pricing?.whatsappCompleteMessage
+      ? { whatsappCompleteMessage: pricing.whatsappCompleteMessage }
+      : {}),
+    ...(pricing?.whatsappShellPackMessage
+      ? { whatsappShellPackMessage: pricing.whatsappShellPackMessage }
+      : {}),
+    commercialStatus: pricing?.commercialStatus ?? 'Disponível',
+    showPrice: pricing?.showPrice ?? true,
     stockQty: stage.analysis.suggestedStockQty || 1,
-    available: true,
+    available: pricing?.available ?? true,
     publicationStatus: 'publicado',
     active: true,
     featured: true,
@@ -2107,6 +2241,7 @@ export function stagedDraftToCatalogProduct(stage: StagedSmartCatalogDraft): Pro
       isPrimary: idx === 0,
       sortOrder: idx,
     })),
+    ...(stage.videos?.length ? { videos: stage.videos } : {}),
     fieldProvenance: stage.analysis.fieldProvenance,
     createdAt: '2026-12-03T12:00:00Z',
     updatedAt: '2026-12-03T12:00:00Z',

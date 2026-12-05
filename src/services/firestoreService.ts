@@ -1,6 +1,7 @@
 import {
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -23,7 +24,17 @@ import { handleFirestoreError, OperationType } from '@/src/lib/firestoreError';
 import {
   REAL_SHOWROOM_PRODUCTS,
   STAGED_CATALOG_PRODUCTS,
+  type StagedCommercialPricing,
 } from '@/src/services/pendingSmartCatalogDraft';
+import {
+  centsToReais,
+  DEFAULT_MAX_NO_INTEREST_INSTALLMENTS,
+  DEFAULT_MAX_WITH_INTEREST_INSTALLMENTS,
+  DEFAULT_PRODUCT_PRICE_BRL,
+  DEFAULT_PRODUCT_PRICE_CENTS,
+  isProductShellPackCompatible,
+  reaisToCents,
+} from '@/src/utils/pricing';
 import {
   DEMO_BANNERS,
   DEMO_CONTENT_POSTS,
@@ -42,6 +53,7 @@ import type {
   Order,
   Product,
   ProductImageMetadata,
+  ProductVideo,
   Quote,
   RoleAssignment,
   ServiceOrder,
@@ -51,6 +63,120 @@ import type {
 
 function clampStr(value: string | undefined, max: number): string {
   return (value ?? '').trim().slice(0, max);
+}
+
+function hydrateProductCommercialDefaults(product: Product): Product {
+  const showroomDefault = REAL_SHOWROOM_PRODUCTS.find((item) => item.id === product.id);
+  const existingCents =
+    typeof product.completePriceCents === 'number' && product.completePriceCents > 0
+      ? Math.round(product.completePriceCents)
+      : typeof product.completePrice === 'number' && product.completePrice > 0
+        ? reaisToCents(product.completePrice)
+        : typeof product.priceCents === 'number' && product.priceCents > 0
+          ? Math.round(product.priceCents)
+          : reaisToCents(product.price);
+
+  const hasExplicitDbPrice = existingCents > 0;
+  const needsShowroomCommercialSeed = Boolean(
+    showroomDefault &&
+      !showroomDefault.isProvisionalPrice &&
+      (!hasExplicitDbPrice || product.isProvisionalPrice === true),
+  );
+
+  const resolvedPriceCents = needsShowroomCommercialSeed
+    ? showroomDefault!.priceCents ?? DEFAULT_PRODUCT_PRICE_CENTS
+    : hasExplicitDbPrice
+      ? existingCents
+      : DEFAULT_PRODUCT_PRICE_CENTS;
+  const resolvedPriceBRL = centsToReais(resolvedPriceCents);
+
+  const isProvisionalPrice = needsShowroomCommercialSeed
+    ? false
+    : typeof product.isProvisionalPrice === 'boolean'
+      ? product.isProvisionalPrice
+      : !hasExplicitDbPrice;
+
+  const mergedBase: Product = needsShowroomCommercialSeed
+    ? {
+        ...product,
+        price: showroomDefault!.price,
+        priceCents: showroomDefault!.priceCents,
+        completePrice: showroomDefault!.completePrice,
+        completePriceCents: showroomDefault!.completePriceCents,
+        showPrice: true,
+        isProvisionalPrice: false,
+        commercialStatus: product.commercialStatus || showroomDefault!.commercialStatus,
+        paymentConditions: showroomDefault!.paymentConditions,
+        whatsappCompleteMessage:
+          product.whatsappCompleteMessage || showroomDefault!.whatsappCompleteMessage,
+        whatsappShellPackMessage:
+          product.whatsappShellPackMessage || showroomDefault!.whatsappShellPackMessage,
+      }
+    : {
+        ...product,
+        price: resolvedPriceBRL,
+        priceCents: resolvedPriceCents,
+        completePrice:
+          typeof product.completePrice === 'number' && product.completePrice > 0
+            ? product.completePrice
+            : resolvedPriceBRL,
+        completePriceCents:
+          typeof product.completePriceCents === 'number' && product.completePriceCents > 0
+            ? Math.round(product.completePriceCents)
+            : resolvedPriceCents,
+        showPrice: true,
+        isProvisionalPrice,
+      };
+
+  const supportsShellPack = isProductShellPackCompatible(mergedBase);
+  const purchaseConfigurations =
+    mergedBase.purchaseConfigurations && mergedBase.purchaseConfigurations.length > 0
+      ? mergedBase.purchaseConfigurations
+      : supportsShellPack
+        ? (['complete', 'shell_pack'] as const)
+        : (['complete'] as const);
+
+  const shellPackCents =
+    typeof mergedBase.shellPackPriceCents === 'number' && mergedBase.shellPackPriceCents > 0
+      ? Math.round(mergedBase.shellPackPriceCents)
+      : typeof mergedBase.shellPackPrice === 'number' && mergedBase.shellPackPrice > 0
+        ? reaisToCents(mergedBase.shellPackPrice)
+        : undefined;
+
+  const promoCents =
+    typeof mergedBase.promotionalPriceCents === 'number' && mergedBase.promotionalPriceCents > 0
+      ? Math.round(mergedBase.promotionalPriceCents)
+      : typeof mergedBase.promotionalPrice === 'number' && mergedBase.promotionalPrice > 0
+        ? reaisToCents(mergedBase.promotionalPrice)
+        : undefined;
+
+  return {
+    ...mergedBase,
+    defaultPrice: DEFAULT_PRODUCT_PRICE_BRL,
+    defaultPriceCents: DEFAULT_PRODUCT_PRICE_CENTS,
+    ...(shellPackCents ? { shellPackPriceCents: shellPackCents } : {}),
+    ...(promoCents ? { promotionalPriceCents: promoCents } : {}),
+    supportsShellPack,
+    purchaseConfigurations: [...purchaseConfigurations],
+    maxNoInterestInstallments:
+      mergedBase.maxNoInterestInstallments ?? DEFAULT_MAX_NO_INTEREST_INSTALLMENTS,
+    maxWithInterestInstallments:
+      mergedBase.maxWithInterestInstallments ?? DEFAULT_MAX_WITH_INTEREST_INSTALLMENTS,
+    commercialUpdatedAt:
+      mergedBase.commercialUpdatedAt ||
+      (typeof mergedBase.updatedAt === 'string' && mergedBase.updatedAt
+        ? mergedBase.updatedAt
+        : '2026-12-05T12:12:00Z'),
+    ...(showroomDefault?.whatsappCompleteMessage && !mergedBase.whatsappCompleteMessage
+      ? { whatsappCompleteMessage: showroomDefault.whatsappCompleteMessage }
+      : {}),
+    ...(showroomDefault?.whatsappShellPackMessage && !mergedBase.whatsappShellPackMessage
+      ? { whatsappShellPackMessage: showroomDefault.whatsappShellPackMessage }
+      : {}),
+    ...(showroomDefault?.videos?.length && (!mergedBase.videos || mergedBase.videos.length === 0)
+      ? { videos: showroomDefault.videos }
+      : {}),
+  };
 }
 
 export function generateSafeId(prefix: string): string {
@@ -182,11 +308,12 @@ export async function fetchPublicCatalogData(): Promise<PublicCatalogBundle> {
     mergedBrands.sort((a, b) => a.name.localeCompare(b.name));
 
     return {
-      products: usingDemoFallback
+      products: (usingDemoFallback
         ? DEMO_PRODUCTS
         : mergedRealProducts.length > 0
           ? mergedRealProducts
-          : dbProducts,
+          : dbProducts
+      ).map(hydrateProductCommercialDefaults),
       categories: mergedCategories,
       brands: mergedBrands,
       banners: dbBanners.length > 0 ? dbBanners : DEMO_BANNERS,
@@ -207,12 +334,13 @@ export async function fetchProductById(productId: string): Promise<Product | nul
   try {
     const snap = await getDoc(doc(db, 'products', productId));
     if (snap.exists()) {
-      return snap.data() as Product;
+      return hydrateProductCommercialDefaults(snap.data() as Product);
     }
-    return showroomMatch ?? demoMatch ?? null;
+    const fallback = showroomMatch ?? demoMatch ?? null;
+    return fallback ? hydrateProductCommercialDefaults(fallback) : null;
   } catch (error) {
-    if (showroomMatch) return showroomMatch;
-    if (demoMatch) return demoMatch;
+    if (showroomMatch) return hydrateProductCommercialDefaults(showroomMatch);
+    if (demoMatch) return hydrateProductCommercialDefaults(demoMatch);
     handleFirestoreError(error, OperationType.GET, `products/${productId}`);
   }
 }
@@ -555,7 +683,7 @@ export async function fetchAdminDashboardData(): Promise<AdminDashboardBundle> {
           ).docs.map((d) => d.data() as ContentPost);
 
     return {
-      products,
+      products: products.map(hydrateProductCommercialDefaults),
       firestoreProductIds,
       categories,
       brands,
@@ -757,6 +885,8 @@ export async function publishStagedProductAdmin(params: {
     visualNotes: string;
     isPrimary: boolean;
   }>;
+  videos?: ProductVideo[];
+  commercialPricing?: StagedCommercialPricing;
   existingProducts: Product[];
   firestoreProductIds?: string[];
   existingCategories: Array<Pick<Category, 'id' | 'name' | 'slug'>>;
@@ -782,6 +912,23 @@ export async function publishStagedProductAdmin(params: {
   const orderedPhotos = [...params.photos].sort((a, b) =>
     a.isPrimary === b.isPrimary ? 0 : a.isPrimary ? -1 : 1,
   );
+
+  const pricing = params.commercialPricing;
+  const hasExplicitStagePrice = typeof pricing?.price === 'number' && pricing.price > 0;
+  const stagePrice = hasExplicitStagePrice ? pricing.price : DEFAULT_PRODUCT_PRICE_BRL;
+  const stageCompletePrice =
+    typeof pricing?.completePrice === 'number' && pricing.completePrice > 0
+      ? pricing.completePrice
+      : stagePrice;
+  const supportsShellPack =
+    pricing?.supportsShellPack ??
+    isProductShellPackCompatible({
+      categoryName: resolvedCategory.name,
+      subcategory: params.analysis.subcategory,
+      name: params.analysis.name,
+      supportsShellPack: undefined,
+      purchaseConfigurations: pricing?.purchaseConfigurations,
+    });
 
   await saveProductAdmin(
     {
@@ -810,11 +957,42 @@ export async function publishStagedProductAdmin(params: {
       partZone: params.analysis.partZone,
       description: params.analysis.commercialDescription,
       specs: params.analysis.specsSummary,
-      price: 0,
-      commercialStatus: 'Disponível',
-      showPrice: false,
+      price: stagePrice,
+      priceCents: reaisToCents(stagePrice),
+      defaultPrice: DEFAULT_PRODUCT_PRICE_BRL,
+      defaultPriceCents: DEFAULT_PRODUCT_PRICE_CENTS,
+      completePrice: stageCompletePrice,
+      completePriceCents: reaisToCents(stageCompletePrice),
+      ...(pricing?.shellPackPrice !== undefined
+        ? {
+            shellPackPrice: pricing.shellPackPrice,
+            shellPackPriceCents: reaisToCents(pricing.shellPackPrice),
+          }
+        : {}),
+      ...(pricing?.paymentConditions ? { paymentConditions: pricing.paymentConditions } : {}),
+      supportsShellPack,
+      purchaseConfigurations:
+        pricing?.purchaseConfigurations ??
+        (supportsShellPack ? ['complete', 'shell_pack'] : ['complete']),
+      maxNoInterestInstallments:
+        pricing?.maxNoInterestInstallments ?? DEFAULT_MAX_NO_INTEREST_INSTALLMENTS,
+      maxWithInterestInstallments:
+        pricing?.maxWithInterestInstallments ?? DEFAULT_MAX_WITH_INTEREST_INSTALLMENTS,
+      ...(pricing?.interestRatePercent !== undefined
+        ? { interestRatePercent: pricing.interestRatePercent }
+        : {}),
+      isProvisionalPrice: !hasExplicitStagePrice,
+      commercialUpdatedAt: new Date().toISOString(),
+      ...(pricing?.whatsappCompleteMessage
+        ? { whatsappCompleteMessage: pricing.whatsappCompleteMessage }
+        : {}),
+      ...(pricing?.whatsappShellPackMessage
+        ? { whatsappShellPackMessage: pricing.whatsappShellPackMessage }
+        : {}),
+      commercialStatus: pricing?.commercialStatus ?? 'Disponível',
+      showPrice: pricing?.showPrice ?? true,
       stockQty: params.analysis.suggestedStockQty || 1,
-      available: true,
+      available: pricing?.available ?? true,
       publicationStatus: 'publicado',
       active: true,
       featured: true,
@@ -827,6 +1005,7 @@ export async function publishStagedProductAdmin(params: {
         isPrimary: idx === 0,
         sortOrder: idx,
       })),
+      ...(params.videos?.length ? { videos: params.videos } : {}),
       fieldProvenance: params.analysis.fieldProvenance,
       updatedBy: params.actor.uid,
     },
@@ -850,6 +1029,8 @@ export async function syncPendingShowroomProductsAdmin(params: {
       productId: stage.suggestedProductId,
       analysis: stage.analysis,
       photos: stage.photos,
+      videos: stage.videos,
+      commercialPricing: stage.commercialPricing,
       existingProducts: [],
       existingCategories: params.existingCategories,
       existingBrands: params.existingBrands,
@@ -912,6 +1093,31 @@ function sanitizeProvenance(
   return Object.keys(clean).length > 0 ? clean : undefined;
 }
 
+function sanitizeProductVideos(list?: ProductVideo[]): ProductVideo[] | undefined {
+  if (!list || list.length === 0) return undefined;
+  const cleaned = list
+    .filter((item) => item && typeof item.url === 'string' && item.url.trim().length > 0)
+    .slice(0, 8)
+    .map((item, idx) => ({
+      id: clampStr(item.id, 64) || `video-${idx + 1}`,
+      url: clampStr(item.url, VALIDATION_LIMITS.urlMaxLength),
+      title: clampStr(item.title, 140) || 'Conheça este instrumento em detalhes',
+      ...(item.posterUrl?.trim()
+        ? { posterUrl: clampStr(item.posterUrl, VALIDATION_LIMITS.urlMaxLength) }
+        : {}),
+      mimeType: clampStr(item.mimeType, 40) || 'video/mp4',
+      sortOrder: typeof item.sortOrder === 'number' ? item.sortOrder : idx,
+      ...(typeof item.positionInGallery === 'number' && item.positionInGallery >= 1
+        ? { positionInGallery: Math.floor(item.positionInGallery) }
+        : { positionInGallery: 1 + idx }),
+      autoplayWhenVisible: item.autoplayWhenVisible !== false,
+      mutedByDefault: item.mutedByDefault !== false,
+      loop: item.loop !== false,
+      ...(item.notes?.trim() ? { notes: clampStr(item.notes, 300) } : {}),
+    }));
+  return cleaned.length > 0 ? cleaned : undefined;
+}
+
 export async function saveProductAdmin(
   product: Omit<Product, 'createdAt' | 'updatedAt' | 'viewsCount'> & { viewsCount?: number },
   isNew: boolean,
@@ -919,6 +1125,7 @@ export async function saveProductAdmin(
 ): Promise<void> {
   const cleanMeasurements = sanitizeMeasurements(product.componentMeasurements);
   const cleanImageMetadata = sanitizeImageMetadata(product.imageMetadata);
+  const cleanVideos = sanitizeProductVideos(product.videos);
   const cleanProvenance = sanitizeProvenance(product.fieldProvenance);
   const safeImages = (product.imageUrls || [])
     .map((u) => clampStr(u, VALIDATION_LIMITS.urlMaxLength))
@@ -932,6 +1139,35 @@ export async function saveProductAdmin(
     Number(product.year) <= 2035
       ? Math.round(Number(product.year))
       : undefined;
+
+  const inputPrice = Number(product.price) || 0;
+  const hasExplicitPrice = inputPrice > 0;
+  const normalizedPrice = hasExplicitPrice ? inputPrice : DEFAULT_PRODUCT_PRICE_BRL;
+  const normalizedPriceCents = reaisToCents(normalizedPrice);
+  const normalizedCompletePrice =
+    typeof product.completePrice === 'number' && product.completePrice > 0
+      ? product.completePrice
+      : normalizedPrice;
+  const normalizedCompleteCents = reaisToCents(normalizedCompletePrice);
+  const normalizedShellPackPrice =
+    typeof product.shellPackPrice === 'number' && product.shellPackPrice > 0
+      ? product.shellPackPrice
+      : undefined;
+  const normalizedPromoPrice =
+    typeof product.promotionalPrice === 'number' && product.promotionalPrice > 0
+      ? product.promotionalPrice
+      : undefined;
+  const normalizedIsProvisional =
+    typeof product.isProvisionalPrice === 'boolean'
+      ? !hasExplicitPrice || product.isProvisionalPrice
+      : !hasExplicitPrice;
+  const normalizedSupportsShellPack = isProductShellPackCompatible({
+    categoryName: product.categoryName,
+    subcategory: product.subcategory,
+    name: product.name,
+    supportsShellPack: product.supportsShellPack,
+    purchaseConfigurations: product.purchaseConfigurations,
+  });
 
   const payload = {
     id: product.id,
@@ -1015,10 +1251,28 @@ export async function saveProductAdmin(
     ...(product.specs?.trim()
       ? { specs: clampStr(product.specs, VALIDATION_LIMITS.specsMaxLength) }
       : {}),
-    price: Math.max(0, Number(product.price) || 0),
-    ...(typeof product.promotionalPrice === 'number' && product.promotionalPrice > 0
-      ? { promotionalPrice: Math.max(0, Number(product.promotionalPrice)) }
-      : {}),
+    price: normalizedPrice,
+    priceCents: normalizedPriceCents,
+    defaultPrice: DEFAULT_PRODUCT_PRICE_BRL,
+    defaultPriceCents: DEFAULT_PRODUCT_PRICE_CENTS,
+    completePrice: normalizedCompletePrice,
+    completePriceCents: normalizedCompleteCents,
+    ...(normalizedShellPackPrice
+      ? {
+          shellPackPrice: normalizedShellPackPrice,
+          shellPackPriceCents: reaisToCents(normalizedShellPackPrice),
+        }
+      : !isNew
+        ? { shellPackPrice: deleteField(), shellPackPriceCents: deleteField() }
+        : {}),
+    ...(normalizedPromoPrice
+      ? {
+          promotionalPrice: normalizedPromoPrice,
+          promotionalPriceCents: reaisToCents(normalizedPromoPrice),
+        }
+      : !isNew
+        ? { promotionalPrice: deleteField(), promotionalPriceCents: deleteField() }
+        : {}),
     ...(product.paymentConditions?.trim()
       ? {
           paymentConditions: clampStr(
@@ -1027,8 +1281,45 @@ export async function saveProductAdmin(
           ),
         }
       : {}),
+    supportsShellPack: normalizedSupportsShellPack,
+    purchaseConfigurations: normalizedSupportsShellPack
+      ? (['complete', 'shell_pack'] as const)
+      : (['complete'] as const),
+    maxNoInterestInstallments: Math.max(
+      1,
+      Math.min(
+        24,
+        Math.round(
+          Number(product.maxNoInterestInstallments) || DEFAULT_MAX_NO_INTEREST_INSTALLMENTS,
+        ),
+      ),
+    ),
+    maxWithInterestInstallments: Math.max(
+      2,
+      Math.min(
+        36,
+        Math.round(
+          Number(product.maxWithInterestInstallments) || DEFAULT_MAX_WITH_INTEREST_INSTALLMENTS,
+        ),
+      ),
+    ),
+    ...(typeof product.interestRatePercent === 'number' &&
+    Number.isFinite(product.interestRatePercent) &&
+    product.interestRatePercent > 0
+      ? { interestRatePercent: Math.min(50, Number(product.interestRatePercent)) }
+      : !isNew
+        ? { interestRatePercent: deleteField() }
+        : {}),
+    isProvisionalPrice: normalizedIsProvisional,
+    commercialUpdatedAt: product.commercialUpdatedAt || new Date().toISOString(),
+    ...(product.whatsappCompleteMessage?.trim()
+      ? { whatsappCompleteMessage: clampStr(product.whatsappCompleteMessage, 600) }
+      : {}),
+    ...(product.whatsappShellPackMessage?.trim()
+      ? { whatsappShellPackMessage: clampStr(product.whatsappShellPackMessage, 600) }
+      : {}),
     ...(product.commercialStatus ? { commercialStatus: product.commercialStatus } : {}),
-    showPrice: Boolean(product.showPrice),
+    showPrice: hasExplicitPrice ? Boolean(product.showPrice) : true,
     stockQty: Math.max(0, Number(product.stockQty) || 0),
     available:
       product.commercialStatus === 'Reservado' || product.commercialStatus === 'Vendido'
@@ -1041,6 +1332,11 @@ export async function saveProductAdmin(
     viewsCount: product.viewsCount ?? 0,
     imageUrls: safeImages,
     ...(cleanImageMetadata ? { imageMetadata: cleanImageMetadata } : {}),
+    ...(cleanVideos
+      ? { videos: cleanVideos }
+      : !isNew
+        ? { videos: deleteField() }
+        : {}),
     ...(cleanProvenance ? { fieldProvenance: cleanProvenance } : {}),
     updatedAt: serverTimestamp(),
     updatedBy: actor.uid,

@@ -9,11 +9,13 @@ import {
   Heart,
   Maximize2,
   MessageCircle,
+  Play,
   Share2,
   X,
 } from 'lucide-react';
-import { formatCurrencyBRL, ProductCard } from '@/src/components/ProductCard';
+import { ProductCard } from '@/src/components/ProductCard';
 import { ProductTechnicalSheet } from '@/src/components/ProductTechnicalSheet';
+import { ProductVideoPlayer } from '@/src/components/ProductVideoPlayer';
 import { QuoteModal } from '@/src/components/QuoteModal';
 import { ResilientImage } from '@/src/components/ResilientImage';
 import { useAuth } from '@/src/contexts/AuthContext';
@@ -24,7 +26,13 @@ import {
   incrementProductView,
   toggleFavoriteProduct,
 } from '@/src/services/firestoreService';
-import type { Favorite, Product } from '@/src/types/domain';
+import type { Favorite, Product, PurchaseConfigurationType } from '@/src/types/domain';
+import {
+  formatCurrencyBRL,
+  isProductShellPackCompatible,
+  resolveProductConfigurationPricing,
+} from '@/src/utils/pricing';
+import { buildProductMediaGallery } from '@/src/utils/productMedia';
 import { buildWhatsAppUrl } from '@/src/utils/whatsapp';
 
 export function ProductDetailPage() {
@@ -34,19 +42,22 @@ export function ProductDetailPage() {
 
   const [product, setProduct] = useState<Product | null>(null);
   const [loading, setLoading] = useState(true);
-  const [activeImgIdx, setActiveImgIdx] = useState(0);
+  const [activeMediaIdx, setActiveMediaIdx] = useState(0);
   const [zoomOpen, setZoomOpen] = useState(false);
   const [quoteOpen, setQuoteOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [favorites, setFavorites] = useState<Favorite[]>([]);
+  const [selectedConfig, setSelectedConfig] = useState<PurchaseConfigurationType>('complete');
 
   useEffect(() => {
     if (!id) return;
     setLoading(true);
+    setSelectedConfig('complete');
+    setZoomOpen(false);
     fetchProductById(id)
       .then((found) => {
         setProduct(found);
-        setActiveImgIdx(0);
+        setActiveMediaIdx(0);
         if (found && firebaseUser && !found.isDemo) {
           incrementProductView(found);
         }
@@ -87,7 +98,14 @@ export function ProductDetailPage() {
   }
 
   const isFav = favorites.some((f) => f.productId === product.id);
-  const activeImg = product.imageUrls[activeImgIdx] || product.imageUrls[0];
+  const galleryItems = buildProductMediaGallery(product);
+  const activeMedia = galleryItems[activeMediaIdx] || galleryItems[0];
+  const activeImgIdx =
+    activeMedia?.type === 'image' ? activeMedia.imageIndex : 0;
+  const activeImg =
+    activeMedia?.type === 'image'
+      ? activeMedia.url
+      : product.imageUrls[0];
 
   const handleToggleFav = async () => {
     if (!firebaseUser || product.isDemo) return;
@@ -131,12 +149,41 @@ export function ProductDetailPage() {
     }
   };
 
+  const isKitCompatible = isProductShellPackCompatible(product);
+  const activeConfig: PurchaseConfigurationType =
+    isKitCompatible && selectedConfig === 'shell_pack' ? 'shell_pack' : 'complete';
+  const completePricing = resolveProductConfigurationPricing(product, 'complete');
+  const shellPackPricing = resolveProductConfigurationPricing(product, 'shell_pack');
+  const activePricing = activeConfig === 'shell_pack' ? shellPackPricing : completePricing;
+
+  const customWhatsAppMessage =
+    activeConfig === 'shell_pack'
+      ? product.whatsappShellPackMessage
+      : product.whatsappCompleteMessage;
+
+  const productUrl =
+    typeof window !== 'undefined'
+      ? window.location.href
+      : `https://jmdrumsof.vercel.app/produto/${product.id}`;
+
   const whatsappHref = buildWhatsAppUrl({
-    context: product.available ? 'product_interest' : 'availability_check',
+    context: activePricing.hasPrice && product.available ? 'product_interest' : 'availability_check',
     productName: product.name,
     brand: product.brandName,
     model: product.model,
     condition: product.condition,
+    configurationLabel: isKitCompatible
+      ? activeConfig === 'shell_pack'
+        ? 'Shell Pack (somente os tambores)'
+        : 'Bateria completa'
+      : undefined,
+    formattedPrice:
+      activePricing.hasPrice && activePricing.cashPrice !== null
+        ? formatCurrencyBRL(activePricing.cashPrice)
+        : 'Sob consulta',
+    directMessage: customWhatsAppMessage,
+    productUrl,
+    isProvisionalPrice: activeConfig === 'complete' ? activePricing.isProvisionalPrice : false,
     originScreen: `/produto/${product.id}`,
   });
 
@@ -189,60 +236,92 @@ export function ProductDetailPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
         {/* Left: Gallery */}
         <div className="lg:col-span-7 space-y-3">
-          <div className="relative aspect-[4/3] rounded-xl overflow-hidden border border-zinc-800 bg-[#141418] group">
-            <ResilientImage
-              src={activeImg}
-              alt={product.name}
-              fallbackTitle={product.name}
-              className={`w-full h-full object-cover ${
-                activeImg?.includes('Screenshot_') ? 'object-[50%_45%]' : ''
-              }`}
-            />
-            {activeImg && (
-              <button
-                type="button"
-                onClick={() => setZoomOpen(true)}
-                aria-label="Ampliar fotografia"
-                className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-zinc-950/85 border border-zinc-700 text-xs font-medium text-zinc-200 hover:text-white"
-              >
-                <Maximize2 className="w-3.5 h-3.5" />
-                Ampliar
-              </button>
-            )}
-            {product.imageMetadata?.[activeImgIdx]?.componentTag && (
-              <div className="absolute bottom-3 left-3 px-3 py-1.5 rounded-md bg-zinc-950/85 border border-zinc-800 text-xs text-zinc-200 max-w-[65%] truncate">
-                {product.imageMetadata[activeImgIdx].componentTag}
-              </div>
-            )}
-          </div>
-
-          {product.imageMetadata?.[activeImgIdx]?.visualNotes && (
-            <p className="text-xs text-zinc-400 px-1">
-              {product.imageMetadata[activeImgIdx].visualNotes}
-            </p>
+          {activeMedia?.type === 'video' ? (
+            <div className="rounded-xl overflow-hidden border border-zinc-800 bg-black">
+              <ProductVideoPlayer
+                video={activeMedia}
+                fallbackPoster={product.imageUrls[0]}
+                pausedByModal={zoomOpen}
+              />
+            </div>
+          ) : (
+            <div className="relative aspect-[4/3] rounded-xl overflow-hidden border border-zinc-800 bg-[#141418] group">
+              <ResilientImage
+                src={activeImg}
+                alt={product.name}
+                fallbackTitle={product.name}
+                className={`w-full h-full object-cover ${
+                  activeImg?.includes('Screenshot_') ? 'object-[50%_45%]' : ''
+                }`}
+              />
+              {activeImg && (
+                <button
+                  type="button"
+                  onClick={() => setZoomOpen(true)}
+                  aria-label="Ampliar fotografia"
+                  className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-zinc-950/85 border border-zinc-700 text-xs font-medium text-zinc-200 hover:text-white"
+                >
+                  <Maximize2 className="w-3.5 h-3.5" />
+                  Ampliar
+                </button>
+              )}
+              {product.imageMetadata?.[activeImgIdx]?.componentTag && (
+                <div className="absolute bottom-3 left-3 px-3 py-1.5 rounded-md bg-zinc-950/85 border border-zinc-800 text-xs text-zinc-200 max-w-[65%] truncate">
+                  {product.imageMetadata[activeImgIdx].componentTag}
+                </div>
+              )}
+            </div>
           )}
 
-          {product.imageUrls.length > 1 && (
+          {activeMedia?.type === 'video' ? (
+            activeMedia.notes && (
+              <p className="text-xs text-zinc-400 px-1">{activeMedia.notes}</p>
+            )
+          ) : (
+            product.imageMetadata?.[activeImgIdx]?.visualNotes && (
+              <p className="text-xs text-zinc-400 px-1">
+                {product.imageMetadata[activeImgIdx].visualNotes}
+              </p>
+            )
+          )}
+
+          {galleryItems.length > 1 && (
             <div className="grid grid-cols-4 sm:grid-cols-5 gap-2.5">
-              {product.imageUrls.map((url, idx) => (
+              {galleryItems.map((item, idx) => (
                 <button
-                  key={`${url}-${idx}`}
+                  key={item.key}
                   type="button"
-                  onClick={() => setActiveImgIdx(idx)}
-                  title={product.imageMetadata?.[idx]?.componentTag || `Foto ${idx + 1}`}
-                  className={`aspect-[4/3] rounded-md overflow-hidden border transition-colors ${
-                    activeImgIdx === idx
+                  onClick={() => setActiveMediaIdx(idx)}
+                  title={item.title}
+                  aria-label={item.title}
+                  className={`relative aspect-[4/3] rounded-md overflow-hidden border transition-colors ${
+                    activeMediaIdx === idx
                       ? 'border-red-600'
-                      : 'border-zinc-800 opacity-70 hover:opacity-100'
+                      : 'border-zinc-800 opacity-75 hover:opacity-100'
                   }`}
                 >
                   <ResilientImage
-                    src={url}
-                    alt={`${product.name} - ${product.imageMetadata?.[idx]?.componentTag || `foto ${idx + 1}`}`}
+                    src={item.type === 'video' ? item.posterUrl || product.imageUrls[0] : item.url}
+                    alt={`${product.name} - ${item.title}`}
                     className={`w-full h-full object-cover ${
-                      url.includes('Screenshot_') ? 'object-[50%_45%]' : ''
+                      item.url.includes('Screenshot_') ? 'object-[50%_45%]' : ''
                     }`}
                   />
+                  {item.type === 'video' && (
+                    <>
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-0 bg-black/25 flex items-center justify-center"
+                      >
+                        <span className="w-8 h-8 rounded-full bg-zinc-950/85 border border-white/30 flex items-center justify-center shadow-lg">
+                          <Play className="w-3.5 h-3.5 text-white fill-white ml-0.5" />
+                        </span>
+                      </span>
+                      <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-zinc-950/90 border border-zinc-700/80 text-[10px] font-semibold uppercase tracking-wide text-white">
+                        Vídeo
+                      </span>
+                    </>
+                  )}
                 </button>
               ))}
             </div>
@@ -271,32 +350,16 @@ export function ProductDetailPage() {
             <p className="text-sm text-zinc-400">Modelo: {product.model}</p>
           </div>
 
-          <div className="py-4 border-y border-zinc-800 space-y-2">
-            <div className="flex items-baseline justify-between gap-4">
-              <div className="tabular-nums">
-                {product.showPrice && product.price > 0 ? (
-                  product.promotionalPrice &&
-                  product.promotionalPrice > 0 &&
-                  product.promotionalPrice < product.price ? (
-                    <div className="space-y-0.5">
-                      <p className="font-mono text-2xl font-bold text-white">
-                        {formatCurrencyBRL(product.promotionalPrice)}
-                      </p>
-                      <p className="text-xs text-zinc-500 line-through font-mono">
-                        De {formatCurrencyBRL(product.price)}
-                      </p>
-                    </div>
-                  ) : (
-                    <p className="font-mono text-2xl font-bold text-white">
-                      {formatCurrencyBRL(product.price)}
-                    </p>
-                  )
-                ) : (
-                  <p className="text-base font-semibold text-zinc-200">
-                    Valor sob consulta
-                  </p>
-                )}
-              </div>
+          {/* Commercial Pricing & Configuration Module */}
+          <div className="py-5 border-y border-zinc-800 space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-cyan-400">
+                {isKitCompatible
+                  ? activeConfig === 'shell_pack'
+                    ? 'SHELL PACK — SOMENTE OS TAMBORES'
+                    : 'BATERIA COMPLETA'
+                  : 'CONDIÇÃO COMERCIAL'}
+              </span>
               <span
                 className={`text-xs font-semibold ${
                   product.commercialStatus === 'Reservado'
@@ -315,7 +378,141 @@ export function ProductDetailPage() {
                       : 'Indisponível no momento'}
               </span>
             </div>
-            {product.paymentConditions && (
+
+            <div className="tabular-nums space-y-2">
+              {activePricing.hasPrice && activePricing.cashPrice !== null ? (
+                <>
+                  {activePricing.originalPrice && (
+                    <p className="text-xs text-zinc-500 line-through font-mono">
+                      De {formatCurrencyBRL(activePricing.originalPrice)}
+                    </p>
+                  )}
+                  <div className="flex items-baseline gap-2 flex-wrap">
+                    <p className="font-mono text-3xl font-bold text-white tracking-tight">
+                      {formatCurrencyBRL(activePricing.cashPrice)}
+                    </p>
+                    <span className="text-sm font-medium text-zinc-300">à vista</span>
+                  </div>
+
+                  <div className="space-y-1 text-xs text-zinc-300 pt-1">
+                    {activePricing.threeXPlan && (
+                      <p>
+                        Em até {activePricing.maxNoInterestInstallments}x sem juros de{' '}
+                        {!activePricing.threeXPlan.isExactEqual ? 'aproximadamente ' : ''}
+                        <span className="font-semibold text-white font-mono">
+                          {formatCurrencyBRL(activePricing.threeXPlan.perInstallment)}
+                        </span>
+                        .
+                      </p>
+                    )}
+                    <p className="text-zinc-400">
+                      Ou em até {activePricing.maxWithInterestInstallments}x com acréscimo de juros.
+                    </p>
+                    {activePricing.isProvisionalPrice && (
+                      <p className="text-[11px] text-zinc-400 pt-1">
+                        Valor padrão provisório — confirme as condições finais pelo WhatsApp antes de fechar a negociação.
+                      </p>
+                    )}
+                  </div>
+
+                  {activePricing.noInterestPlans.length > 0 && (
+                    <div className="grid grid-cols-3 gap-2 pt-2">
+                      {activePricing.noInterestPlans.map((plan) => (
+                        <div
+                          key={plan.installments}
+                          className="p-2.5 rounded-md border border-zinc-800 bg-zinc-950/80 text-center"
+                        >
+                          <p className="text-[11px] font-semibold text-zinc-400">
+                            {plan.installments}x sem juros
+                          </p>
+                          <p className="text-xs font-bold text-white font-mono mt-0.5">
+                            {formatCurrencyBRL(plan.perInstallment)}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {activePricing.hasConfiguredInterestRate &&
+                    activePricing.withInterestPlans.length > 0 && (
+                      <div className="pt-2 space-y-1.5">
+                        <p className="text-[11px] font-medium text-zinc-400">
+                          Parcelamento com juros ({activePricing.withInterestPlans[0].monthlyRatePercent}% a.m.):
+                        </p>
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                          {activePricing.withInterestPlans.map((plan) => (
+                            <div
+                              key={plan.installments}
+                              className="px-2.5 py-1.5 rounded border border-zinc-800/80 bg-zinc-950/60 text-[11px] flex items-center justify-between gap-1"
+                            >
+                              <span className="text-zinc-400">{plan.installments}x</span>
+                              <span className="font-mono text-zinc-200">
+                                {formatCurrencyBRL(plan.perInstallment)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                </>
+              ) : (
+                <div className="space-y-1">
+                  <p className="text-xl font-bold text-white">Valor sob consulta</p>
+                  <p className="text-xs text-zinc-400 leading-relaxed">
+                    {isKitCompatible && activeConfig === 'shell_pack'
+                      ? 'Configuração Shell Pack (somente os tambores) disponível sob consulta de valor e condições pelo WhatsApp.'
+                      : 'Consulte valor à vista e condições de parcelamento em até 3x sem juros ou em até 10x com juros pelo WhatsApp.'}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {isKitCompatible && (
+              <div className="pt-2 space-y-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                  PREFERÊNCIA DE CONFIGURAÇÃO
+                </p>
+                <div className="grid grid-cols-1 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedConfig('complete')}
+                    className={`w-full text-left px-3.5 py-2.5 rounded-lg border transition-colors flex items-center justify-between gap-3 ${
+                      activeConfig === 'complete'
+                        ? 'border-red-600 bg-red-950/20 text-white'
+                        : 'border-zinc-800 bg-zinc-950/60 text-zinc-300 hover:border-zinc-700'
+                    }`}
+                  >
+                    <span className="text-xs font-semibold">Bateria completa</span>
+                    <span className="text-xs font-mono font-semibold tabular-nums">
+                      {completePricing.hasPrice && completePricing.cashPrice !== null
+                        ? formatCurrencyBRL(completePricing.cashPrice)
+                        : 'sob consulta'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setSelectedConfig('shell_pack')}
+                    className={`w-full text-left px-3.5 py-2.5 rounded-lg border transition-colors flex items-center justify-between gap-3 ${
+                      activeConfig === 'shell_pack'
+                        ? 'border-red-600 bg-red-950/20 text-white'
+                        : 'border-zinc-800 bg-zinc-950/60 text-zinc-300 hover:border-zinc-700'
+                    }`}
+                  >
+                    <span className="text-xs font-semibold">
+                      Shell Pack — somente os tambores
+                    </span>
+                    <span className="text-xs font-mono font-semibold tabular-nums">
+                      {shellPackPricing.hasPrice && shellPackPricing.cashPrice !== null
+                        ? formatCurrencyBRL(shellPackPricing.cashPrice)
+                        : 'sob consulta'}
+                    </span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {product.paymentConditions && !activePricing.hasPrice && (
               <p className="text-xs text-zinc-400">
                 Condições de pagamento: {product.paymentConditions}
               </p>
@@ -349,7 +546,7 @@ export function ProductDetailPage() {
             >
               <MessageCircle className="w-4 h-4" />
               {product.available
-                ? 'Solicitar informações pelo WhatsApp'
+                ? 'Negociar pelo WhatsApp'
                 : 'Consultar disponibilidade pelo WhatsApp'}
             </a>
             <button
@@ -381,7 +578,7 @@ export function ProductDetailPage() {
       )}
 
       {/* Zoom Lightbox */}
-      {zoomOpen && activeImg && (
+      {zoomOpen && activeMedia?.type === 'image' && activeImg && (
         <div
           onClick={() => setZoomOpen(false)}
           className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center p-4"
@@ -402,9 +599,12 @@ export function ProductDetailPage() {
                 aria-label="Foto anterior"
                 onClick={(e) => {
                   e.stopPropagation();
-                  setActiveImgIdx((prev) =>
-                    prev === 0 ? product.imageUrls.length - 1 : prev - 1,
+                  const prevImgIdx =
+                    activeImgIdx === 0 ? product.imageUrls.length - 1 : activeImgIdx - 1;
+                  const targetGalleryIdx = galleryItems.findIndex(
+                    (g) => g.type === 'image' && g.imageIndex === prevImgIdx,
                   );
+                  if (targetGalleryIdx >= 0) setActiveMediaIdx(targetGalleryIdx);
                 }}
                 className="absolute left-4 top-1/2 -translate-y-1/2 p-2.5 rounded-md bg-zinc-900/90 border border-zinc-700 text-white hover:bg-zinc-800"
               >
@@ -415,9 +615,12 @@ export function ProductDetailPage() {
                 aria-label="Próxima foto"
                 onClick={(e) => {
                   e.stopPropagation();
-                  setActiveImgIdx((prev) =>
-                    prev === product.imageUrls.length - 1 ? 0 : prev + 1,
+                  const nextImgIdx =
+                    activeImgIdx === product.imageUrls.length - 1 ? 0 : activeImgIdx + 1;
+                  const targetGalleryIdx = galleryItems.findIndex(
+                    (g) => g.type === 'image' && g.imageIndex === nextImgIdx,
                   );
+                  if (targetGalleryIdx >= 0) setActiveMediaIdx(targetGalleryIdx);
                 }}
                 className="absolute right-4 top-1/2 -translate-y-1/2 p-2.5 rounded-md bg-zinc-900/90 border border-zinc-700 text-white hover:bg-zinc-800"
               >

@@ -9,6 +9,7 @@ import {
   toggleFavoriteProduct,
 } from '@/src/services/firestoreService';
 import type { Favorite, Product, ProductCondition } from '@/src/types/domain';
+import { getEffectiveCashPrice } from '@/src/utils/pricing';
 
 export function CatalogPage() {
   const { data, loading, error } = useCatalog();
@@ -148,7 +149,8 @@ export function CatalogPage() {
         if (onlyAvailable && !p.available) {
           return false;
         }
-        if (Number.isFinite(maxVal) && p.showPrice && p.price > maxVal) {
+        const resolvedPrice = getEffectiveCashPrice(p).cashPrice ?? p.price;
+        if (Number.isFinite(maxVal) && resolvedPrice > maxVal) {
           return false;
         }
         if (q) {
@@ -160,8 +162,10 @@ export function CatalogPage() {
         return true;
       })
       .sort((a, b) => {
-        if (sortBy === 'price-asc') return a.price - b.price;
-        if (sortBy === 'price-desc') return b.price - a.price;
+        const priceA = getEffectiveCashPrice(a).cashPrice ?? a.price;
+        const priceB = getEffectiveCashPrice(b).cashPrice ?? b.price;
+        if (sortBy === 'price-asc') return priceA - priceB;
+        if (sortBy === 'price-desc') return priceB - priceA;
         if (sortBy === 'views') return (b.viewsCount || 0) - (a.viewsCount || 0);
         if (a.featured !== b.featured) return a.featured ? -1 : 1;
         return a.name.localeCompare(b.name);

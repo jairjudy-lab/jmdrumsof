@@ -37,6 +37,14 @@ import {
   type AnalysisImagePayload,
 } from '@/src/services/smartCatalogService';
 import { uploadValidatedImage, validateImageFile } from '@/src/services/storageService';
+import {
+  DEFAULT_MAX_NO_INTEREST_INSTALLMENTS,
+  DEFAULT_MAX_WITH_INTEREST_INSTALLMENTS,
+  DEFAULT_PRODUCT_PRICE_BRL,
+  DEFAULT_PRODUCT_PRICE_CENTS,
+  isProductShellPackCompatible,
+  reaisToCents,
+} from '@/src/utils/pricing';
 import type {
   Brand,
   Category,
@@ -169,8 +177,9 @@ export function SmartCatalogWizard({
   const [isRareOrVintage, setIsRareOrVintage] = useState(false);
   const [description, setDescription] = useState('');
   const [specs, setSpecs] = useState('');
-  const [price, setPrice] = useState('0');
-  const [showPrice, setShowPrice] = useState(false);
+  const [price, setPrice] = useState(String(DEFAULT_PRODUCT_PRICE_BRL));
+  const [showPrice, setShowPrice] = useState(true);
+  const [isProvisionalPrice, setIsProvisionalPrice] = useState(true);
   const [stockQty, setStockQty] = useState('1');
   const [available, setAvailable] = useState(true);
   const [featured, setFeatured] = useState(false);
@@ -266,8 +275,9 @@ export function SmartCatalogWizard({
     setIsRareOrVintage(false);
     setDescription('');
     setSpecs('');
-    setPrice('0');
-    setShowPrice(false);
+    setPrice(String(DEFAULT_PRODUCT_PRICE_BRL));
+    setShowPrice(true);
+    setIsProvisionalPrice(true);
     setStockQty('1');
     setAvailable(true);
     setFeatured(false);
@@ -305,8 +315,9 @@ export function SmartCatalogWizard({
     setIsRareOrVintage(p.isRareOrVintage);
     setDescription(p.description || '');
     setSpecs(p.specs || '');
-    setPrice(String(p.price ?? 0));
-    setShowPrice(Boolean(p.showPrice));
+    setPrice(String(p.price > 0 ? p.price : DEFAULT_PRODUCT_PRICE_BRL));
+    setShowPrice(p.showPrice ?? true);
+    setIsProvisionalPrice(Boolean(p.isProvisionalPrice));
     setStockQty(String(p.stockQty ?? 1));
     setAvailable(Boolean(p.available));
     setFeatured(Boolean(p.featured));
@@ -518,6 +529,15 @@ export function SmartCatalogWizard({
       })),
     );
     applyAnalysisToForm(stage.analysis);
+    if (stage.commercialPricing && stage.commercialPricing.price > 0) {
+      setPrice(String(stage.commercialPricing.price));
+      setShowPrice(stage.commercialPricing.showPrice);
+      setIsProvisionalPrice(false);
+    } else {
+      setPrice(String(DEFAULT_PRODUCT_PRICE_BRL));
+      setShowPrice(true);
+      setIsProvisionalPrice(true);
+    }
     setStep('review');
     setEditMode(false);
   };
@@ -685,6 +705,15 @@ export function SmartCatalogWizard({
       }));
 
       const isPublished = targetStatus === 'publicado';
+      const rawPrice = Number(price) || 0;
+      const hasCustomPrice = rawPrice > 0;
+      const resolvedPrice = hasCustomPrice ? rawPrice : DEFAULT_PRODUCT_PRICE_BRL;
+      const resolvedPriceCents = reaisToCents(resolvedPrice);
+      const supportsShellPack = isProductShellPackCompatible({
+        categoryName: resolvedCategory.name,
+        subcategory: subcategory.trim() || undefined,
+        name: name.trim(),
+      });
 
       await saveProductAdmin(
         {
@@ -713,9 +742,20 @@ export function SmartCatalogWizard({
           partZone,
           description: description.trim() || name.trim(),
           specs: specs.trim() || undefined,
-          price: Number(price) || 0,
+          price: resolvedPrice,
+          priceCents: resolvedPriceCents,
+          defaultPrice: DEFAULT_PRODUCT_PRICE_BRL,
+          defaultPriceCents: DEFAULT_PRODUCT_PRICE_CENTS,
+          completePrice: resolvedPrice,
+          completePriceCents: resolvedPriceCents,
+          supportsShellPack,
+          purchaseConfigurations: supportsShellPack ? ['complete', 'shell_pack'] : ['complete'],
+          maxNoInterestInstallments: DEFAULT_MAX_NO_INTEREST_INSTALLMENTS,
+          maxWithInterestInstallments: DEFAULT_MAX_WITH_INTEREST_INSTALLMENTS,
+          isProvisionalPrice: hasCustomPrice ? isProvisionalPrice : true,
+          commercialUpdatedAt: new Date().toISOString(),
           commercialStatus: available ? 'Disponível' : 'Reservado',
-          showPrice,
+          showPrice: hasCustomPrice ? showPrice : true,
           stockQty: Math.max(0, Number(stockQty) || 0),
           available,
           publicationStatus: targetStatus,
@@ -724,6 +764,7 @@ export function SmartCatalogWizard({
           isDemo: false,
           imageUrls,
           imageMetadata,
+          videos: existingProducts.find((p) => p.id === productId)?.videos,
           fieldProvenance: provenance,
           updatedBy: actor.uid,
         },
@@ -1749,13 +1790,22 @@ export function SmartCatalogWizard({
             {/* Comercial: Preço, Estoque, Flags */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-3 border-t border-zinc-800/80 items-end">
               <div>
-                <label className="block text-xs text-zinc-400 mb-1">Preço (R$)</label>
+                <label className="block text-xs text-zinc-400 mb-1">
+                  Preço à vista (R$) · padrão R$ 3.000,00
+                </label>
                 <input
                   type="number"
                   min={0}
                   step="0.01"
                   value={price}
-                  onChange={(e) => setPrice(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setPrice(val);
+                    const num = Number(val);
+                    if (num > 0 && num !== DEFAULT_PRODUCT_PRICE_BRL) {
+                      setIsProvisionalPrice(false);
+                    }
+                  }}
                   className="w-full px-3 py-2 rounded bg-zinc-950 border border-zinc-800 text-sm text-white tabular-nums"
                 />
               </div>
@@ -1776,6 +1826,14 @@ export function SmartCatalogWizard({
                   onChange={(e) => setShowPrice(e.target.checked)}
                 />
                 Exibir preço
+              </label>
+              <label className="inline-flex items-center gap-2 text-xs text-zinc-300 pb-2">
+                <input
+                  type="checkbox"
+                  checked={isProvisionalPrice}
+                  onChange={(e) => setIsProvisionalPrice(e.target.checked)}
+                />
+                Preço provisório
               </label>
               <label className="inline-flex items-center gap-2 text-xs text-zinc-300 pb-2">
                 <input

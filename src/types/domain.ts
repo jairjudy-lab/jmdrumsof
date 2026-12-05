@@ -99,6 +99,8 @@ export type PublicationStatus = 'rascunho' | 'revisao' | 'publicado';
 
 export type CommercialStatus = 'Disponível' | 'Reservado' | 'Vendido';
 
+export type PurchaseConfigurationType = 'complete' | 'shell_pack';
+
 export type DataSourceTag =
   | 'ficha_tecnica'
   | 'inferido_foto'
@@ -119,6 +121,20 @@ export interface ProductImageMetadata {
   visualNotes?: string;
   isPrimary: boolean;
   sortOrder: number;
+}
+
+export interface ProductVideo {
+  id?: string;
+  url: string;
+  title: string;
+  posterUrl?: string;
+  mimeType?: string;
+  sortOrder?: number;
+  positionInGallery?: number;
+  autoplayWhenVisible?: boolean;
+  mutedByDefault?: boolean;
+  loop?: boolean;
+  notes?: string;
 }
 
 export interface FieldProvenanceEntry {
@@ -203,8 +219,25 @@ export interface Product {
   description: string;
   specs?: string;
   price: number;
+  priceCents?: number;
+  defaultPrice?: number;
+  defaultPriceCents?: number;
+  completePrice?: number;
+  completePriceCents?: number;
+  shellPackPrice?: number;
+  shellPackPriceCents?: number;
   promotionalPrice?: number;
+  promotionalPriceCents?: number;
   paymentConditions?: string;
+  supportsShellPack?: boolean;
+  purchaseConfigurations?: PurchaseConfigurationType[];
+  maxNoInterestInstallments?: number;
+  maxWithInterestInstallments?: number;
+  interestRatePercent?: number;
+  isProvisionalPrice?: boolean;
+  commercialUpdatedAt?: string;
+  whatsappCompleteMessage?: string;
+  whatsappShellPackMessage?: string;
   commercialStatus?: CommercialStatus;
   showPrice: boolean;
   stockQty: number;
@@ -216,6 +249,7 @@ export interface Product {
   viewsCount: number;
   imageUrls: string[];
   imageMetadata?: ProductImageMetadata[];
+  videos?: ProductVideo[];
   fieldProvenance?: Record<string, FieldProvenanceEntry>;
   createdAt: unknown;
   updatedAt: unknown;
