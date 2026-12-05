@@ -337,7 +337,7 @@ export function ProductDetailPage() {
             <h2 className="text-xs font-semibold uppercase tracking-wider text-cyan-400">
               Sobre o instrumento
             </h2>
-            <p>{product.description}</p>
+            <p className="whitespace-pre-line">{product.description}</p>
           </div>
 
           <div className="flex flex-col gap-3 pt-2">

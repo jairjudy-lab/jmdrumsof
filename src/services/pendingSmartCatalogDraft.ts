@@ -1795,6 +1795,259 @@ FERRAGENS E COMPONENTES
   },
 };
 
+export const MAPEX_VINTAGE_1990_GREEN_LACQUER_STAGE: StagedSmartCatalogDraft = {
+  stagedKey: 'mapex-vintage-1990-green-lacquer',
+  suggestedProductId: 'mapex-vintage-1990-green-lacquer',
+  suggestedBrandId: 'brand-mapex',
+  suggestedCategoryId: 'cat-baterias-acusticas',
+  technicalSheet: `IDENTIFICAÇÃO
+- Título: Mapex Vintage — Anos 90
+- Subtítulo: Bateria acústica laqueada verde — Totalmente original
+- Marca: Mapex
+- Modelo: Não informado
+- Período: Década de 1990
+- Categoria: Baterias acústicas
+- Classificação: Vintage & Raridades
+- Construção dos cascos: Basswood
+
+CONFIGURAÇÃO E MEDIDAS (5 PEÇAS)
+- Bumbo: 22" de diâmetro
+- Caixa: 14" x 5,5"
+- Tom 1: 12" de diâmetro
+- Tom 2: 13" de diâmetro
+- Surdo: 16" de diâmetro
+
+FERRAGENS E COMPONENTES
+- Garras e presilhas: Originais de fábrica
+- Holder e suportes: Originais da marca
+- Canecas: Formato retangular
+- Pés do bumbo: Retráteis
+- Aros: Metálicos
+
+ACABAMENTO
+- Tipo: Laqueado
+- Cor predominante: Verde
+
+ORIGINALIDADE E CONSERVAÇÃO
+- Originalidade: Totalmente original, conforme ficha técnica fornecida
+- Estado de conservação: Muito bom`,
+  photos: [
+    {
+      url: '/assets/aistudio/730891109_998644989193099_15738938648297216_n_0042c751.jpg',
+      componentTag: 'Vista geral do kit',
+      visualNotes:
+        'Fotografia principal (vista frontal completa): Mapex laqueada verde montada no showroom JM Drums ABC com bumbo 22" (pele MAPEX), tons 12" e 13" no holder original, surdo 16", caixa 14" x 5,5" e ferragens.',
+      isPrimary: true,
+      resolutionLabel: '960×720px (Original)',
+    },
+    {
+      url: '/assets/aistudio/730628384_3819980451473227_6921021363756142153_n_2e8fc140.jpg',
+      componentTag: 'Vista geral do kit',
+      visualNotes:
+        'Vista frontal em ângulo esquerdo evidenciando o surdo 16", os dois tons, o bumbo 22" com pele MAPEX, a caixa e o conjunto de ferragens.',
+      isPrimary: false,
+      resolutionLabel: '960×720px (Original)',
+    },
+    {
+      url: '/assets/aistudio/730688109_1044141904973544_8764181501055749573_n_8a5f62c0.jpg',
+      componentTag: 'Caixa',
+      visualNotes:
+        'Vista lateral direita destacando a caixa 14" x 5,5" laqueada verde, o bumbo 22" com pés retráteis e a máquina de chimbal.',
+      isPrimary: false,
+      resolutionLabel: '960×720px (Original)',
+    },
+    {
+      url: '/assets/aistudio/730783421_1073232141931740_8804628648907616547_n_70b1b42f.jpg',
+      componentTag: 'Tons / Surdos',
+      visualNotes:
+        'Vista lateral esquerda destacando o surdo 16", tons 12" e 13", garras e presilhas originais e pés retráteis do bumbo.',
+      isPrimary: false,
+      resolutionLabel: '960×720px (Original)',
+    },
+    {
+      url: '/assets/aistudio/730530076_1384955530211893_1146004367197437944_n_76cdbc16.jpg',
+      componentTag: 'Tons / Surdos',
+      visualNotes:
+        'Vista superior dos 5 tambores montados, mostrando tons 12" e 13", surdo 16", caixa 14" x 5,5", holder duplo e aros metálicos.',
+      isPrimary: false,
+      resolutionLabel: '960×720px (Original)',
+    },
+    {
+      url: '/assets/aistudio/730628429_1392579499415611_3244888771541367938_n_6f8f06dd.jpg',
+      componentTag: 'Badge / Número de série',
+      visualNotes:
+        'Detalhe aproximado do acabamento laqueado verde sobre madeira, canecas em formato retangular, ferragens cromadas e badge original Mapex no casco.',
+      isPrimary: false,
+      resolutionLabel: '720×960px (Original)',
+    },
+  ],
+  analysis: {
+    name: 'Mapex Vintage — Anos 90',
+    brandName: 'Mapex',
+    model: 'Não informado',
+    manufacturingPeriod: 'Década de 1990',
+    yearKnown: false,
+    categoryName: 'Baterias acústicas',
+    subcategory: 'Bateria acústica laqueada verde — Totalmente original',
+    condition: 'Vintage',
+    partZone: 'bumbo',
+    shellMaterial: 'Basswood',
+    componentMeasurements: [
+      {
+        component: 'Bumbo',
+        diameter: '22"',
+        depth: '',
+        notes: '22" de diâmetro (profundidade não informada) · Pés retráteis',
+      },
+      {
+        component: 'Caixa',
+        diameter: '14"',
+        depth: '5,5"',
+        notes: 'Aros metálicos · Acabamento laqueado verde',
+      },
+      {
+        component: 'Tom 1',
+        diameter: '12"',
+        depth: '',
+        notes: '12" de diâmetro (profundidade não informada)',
+      },
+      {
+        component: 'Tom 2',
+        diameter: '13"',
+        depth: '',
+        notes: '13" de diâmetro (profundidade não informada)',
+      },
+      {
+        component: 'Surdo',
+        diameter: '16"',
+        depth: '',
+        notes: '16" de diâmetro (profundidade não informada)',
+      },
+    ],
+    hardwareAndAccessories:
+      'Garras e presilhas: Originais de fábrica · Holder e suportes: Originais da marca · Canecas: Formato retangular · Pés do bumbo: Retráteis · Aros: Metálicos.',
+    finishAndColor: 'Laqueado',
+    color: 'Verde',
+    conservationState: 'Muito bom',
+    originality: 'Totalmente original, conforme ficha técnica fornecida.',
+    usageMarks:
+      'Estado de conservação muito bom para instrumento da década de 1990, mantendo acabamento laqueado verde e componentes originais.',
+    isRareOrVintage: true,
+    commercialDescription:
+      'Mapex da década de 1990, uma bateria que preserva a identidade e as características construtivas da marca nesse período.\n\nConstruída com cascos em Basswood, apresenta acabamento laqueado verde, ferragens originais de fábrica e configuração clássica de cinco tambores.\n\nSeu estado de conservação e sua originalidade tornam este instrumento uma excelente opção para bateristas, apreciadores de instrumentos vintage e colecionadores.\n\nUma oportunidade de conhecer e adquirir um instrumento que carrega a personalidade de uma importante época da história da bateria acústica.\n\nJM DRUMS ABC — Instrumentos com história, qualidade e personalidade.',
+    specsSummary:
+      'Marca: Mapex · Modelo: Não informado · Período: Década de 1990 (Anos 90) · Classificação: Vintage & Raridades · Categoria: Baterias acústicas · Cascos: Basswood · Quantidade de tambores: 5 peças (Bumbo 22", Caixa 14" x 5,5", Tom 1 12", Tom 2 13", Surdo 16") · Ferragens: Garras e presilhas originais de fábrica, holder e suportes originais da marca, canecas formato retangular, pés do bumbo retráteis, aros metálicos · Acabamento: Laqueado Verde (Green Lacquer) · Originalidade: Totalmente original · Estado de conservação: Muito bom · Palavras-chave: Mapex, Vintage, Anos 90, Basswood, Green Lacquer, Bateria Acústica, Original, Colecionadores, JM Drums ABC.',
+    suggestedStockQty: 1,
+    imageAnalyses: [
+      {
+        index: 0,
+        componentTag: 'Vista geral do kit',
+        visualNotes: 'Fotografia principal (vista frontal completa do kit montado no showroom).',
+        recommendedPrimary: true,
+      },
+      {
+        index: 1,
+        componentTag: 'Vista geral do kit',
+        visualNotes: 'Vista frontal em ângulo esquerdo com visão ampla de todos os tambores.',
+        recommendedPrimary: false,
+      },
+      {
+        index: 2,
+        componentTag: 'Caixa',
+        visualNotes: 'Vista lateral direita destacando a caixa 14" x 5,5" e o bumbo 22".',
+        recommendedPrimary: false,
+      },
+      {
+        index: 3,
+        componentTag: 'Tons / Surdos',
+        visualNotes: 'Vista lateral esquerda destacando surdo 16", tons e garras do bumbo.',
+        recommendedPrimary: false,
+      },
+      {
+        index: 4,
+        componentTag: 'Tons / Surdos',
+        visualNotes: 'Vista superior dos 5 tambores, aros metálicos e holder duplo.',
+        recommendedPrimary: false,
+      },
+      {
+        index: 5,
+        componentTag: 'Badge / Número de série',
+        visualNotes: 'Detalhe do acabamento laqueado verde, canecas retangulares e badge Mapex.',
+        recommendedPrimary: false,
+      },
+    ],
+    missingFields: [
+      {
+        field: 'Modelo',
+        reason: 'Informado como "Não informado" na ficha técnica oficial.',
+      },
+      {
+        field: 'Profundidade de bumbo, tons e surdo',
+        reason: 'Informados apenas os diâmetros (22", 12", 13" e 16"), preservados sem estimativa.',
+      },
+      {
+        field: 'Preço',
+        reason: 'Sob consulta — disponibilidade mediante consulta à JM DRUMS ABC.',
+      },
+    ],
+    divergences: [],
+    fieldProvenance: {
+      name: {
+        source: 'ficha_tecnica',
+        note: 'Título oficial definido: Mapex Vintage — Anos 90.',
+      },
+      brandName: {
+        source: 'cruzado',
+        note: 'Marca Mapex confirmada na ficha técnica, pele frontal do bumbo e badge no casco.',
+      },
+      model: {
+        source: 'nao_informado',
+        note: 'Modelo mantido como Não informado conforme ficha técnica.',
+      },
+      manufacturingPeriod: {
+        source: 'ficha_tecnica',
+        note: 'Período: Década de 1990.',
+      },
+      categoryName: {
+        source: 'ficha_tecnica',
+        note: 'Categoria Baterias acústicas · Classificação Vintage & Raridades.',
+      },
+      shellMaterial: {
+        source: 'ficha_tecnica',
+        note: 'Construção dos cascos em Basswood.',
+      },
+      componentMeasurements: {
+        source: 'ficha_tecnica',
+        note: 'Bumbo 22", Caixa 14" x 5,5", Tom 1 12", Tom 2 13", Surdo 16" (5 peças).',
+      },
+      hardwareAndAccessories: {
+        source: 'cruzado',
+        note: 'Garras/presilhas e holder/suportes originais, canecas retangulares, pés retráteis e aros metálicos confirmados nas fotos.',
+      },
+      finishAndColor: {
+        source: 'cruzado',
+        note: 'Acabamento laqueado verde confirmado em todas as 6 fotografias reais.',
+      },
+      originality: {
+        source: 'ficha_tecnica',
+        note: 'Totalmente original, conforme ficha técnica fornecida.',
+      },
+      condition: {
+        source: 'cruzado',
+        note: 'Instrumento vintage em estado de conservação muito bom.',
+      },
+      usageMarks: {
+        source: 'cruzado',
+        note: 'Conservação muito bom verificada nas fotografias reais.',
+      },
+      commercialDescription: {
+        source: 'ficha_tecnica',
+        note: 'Descrição comercial oficial da JM DRUMS ABC.',
+      },
+    },
+  },
+};
+
 export const STAGED_CATALOG_PRODUCTS: StagedSmartCatalogDraft[] = [
   PENDING_LUDWIG_METALLIC_GREEN_STAGE,
   PENDING_GOPE_VINTAGE_1970_STAGE,
@@ -1803,6 +2056,7 @@ export const STAGED_CATALOG_PRODUCTS: StagedSmartCatalogDraft[] = [
   PENDING_GOPE_VINTAGE_STAGE,
   PENDING_PEARL_VISION_STAGE,
   PENDING_ODERY_INROCK_STAGE,
+  MAPEX_VINTAGE_1990_GREEN_LACQUER_STAGE,
 ];
 
 export function stagedDraftToCatalogProduct(stage: StagedSmartCatalogDraft): Product {

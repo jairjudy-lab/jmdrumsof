@@ -90,15 +90,23 @@ export function CatalogPage() {
 
     return list
       .filter((p) => {
-        if (
-          selectedCategory !== 'Todas' &&
-          normalizeSearch(p.categoryName || '') !== normSelectedCategory &&
-          !(
-            normSelectedCategory === 'baterias vintage' &&
-            (normalizeSearch(p.categoryName || '').includes('vintage') || p.condition === 'Vintage')
-          )
-        ) {
-          return false;
+        if (selectedCategory !== 'Todas') {
+          const prodCat = normalizeSearch(p.categoryName || '');
+          const isExactCat = prodCat === normSelectedCategory;
+          const isVintageCategory =
+            (normSelectedCategory === 'baterias vintage' ||
+              normSelectedCategory === 'bateria acustica vintage') &&
+            (prodCat.includes('vintage') || p.condition === 'Vintage' || p.isRareOrVintage);
+          const isUsedCategory =
+            normSelectedCategory === 'baterias usadas' &&
+            (p.condition === 'Seminovo' || p.condition === 'Vintage');
+          const isCompleteKitCategory =
+            normSelectedCategory === 'baterias completas' &&
+            prodCat.includes('bateria');
+
+          if (!isExactCat && !isVintageCategory && !isUsedCategory && !isCompleteKitCategory) {
+            return false;
+          }
         }
         if (
           selectedBrand !== 'Todas' &&
