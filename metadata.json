@@ -1,0 +1,6 @@
+{
+  "name": "JM DRUMS 360° — JM Drums ABC",
+  "description": "Plataforma digital e showroom especializado da JM Drums ABC (São Caetano do Sul, SP): baterias acústicas novas, seminovas e vintage, caixas, pratos, peças, oficina de luthieria e orçamentos.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

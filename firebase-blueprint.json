@@ -1,0 +1,425 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Perfil de usuário autenticado na plataforma JM DRUMS 360°",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "city": { "type": "string", "maxLength": 100 },
+        "role": { "type": "string", "enum": ["cliente", "funcionario", "administrador"] },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "role", "active", "createdAt", "updatedAt"]
+    },
+    "RoleAssignment": {
+      "title": "RoleAssignment",
+      "description": "Controle de papéis e permissões RBAC",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "role": { "type": "string", "enum": ["cliente", "funcionario", "administrador"] },
+        "permissions": { "type": "array" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "permissions", "updatedBy", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Categoria de produtos do catálogo",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-z0-9\\-]+$" },
+        "description": { "type": "string", "maxLength": 400 },
+        "order": { "type": "number" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "slug", "order", "active", "createdAt", "updatedAt"]
+    },
+    "Brand": {
+      "title": "Brand",
+      "description": "Marca de instrumentos ou acessórios",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[a-z0-9\\-]+$" },
+        "origin": { "type": "string", "maxLength": 80 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "name", "slug", "active", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Instrumento, peça ou acessório cadastrado no catálogo JM Drums ABC",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "brandId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "brandName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "model": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "categoryId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "categoryName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "condition": { "type": "string", "enum": ["Novo", "Seminovo", "Vintage"] },
+        "subcategory": { "type": "string", "maxLength": 80 },
+        "manufacturingPeriod": { "type": "string", "maxLength": 100 },
+        "yearKnown": { "type": "boolean" },
+        "year": { "type": "number" },
+        "shellMaterial": { "type": "string", "maxLength": 200 },
+        "componentMeasurements": { "type": "array" },
+        "hardwareAndAccessories": { "type": "string", "maxLength": 600 },
+        "finishAndColor": { "type": "string", "maxLength": 200 },
+        "color": { "type": "string", "maxLength": 80 },
+        "conservationState": { "type": "string", "maxLength": 80 },
+        "originality": { "type": "string", "maxLength": 300 },
+        "importantNotes": { "type": "string", "maxLength": 600 },
+        "usageMarks": { "type": "string", "maxLength": 600 },
+        "isRareOrVintage": { "type": "boolean" },
+        "partZone": { "type": "string", "maxLength": 60 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 2500 },
+        "specs": { "type": "string", "maxLength": 1500 },
+        "price": { "type": "number" },
+        "promotionalPrice": { "type": "number" },
+        "paymentConditions": { "type": "string", "maxLength": 300 },
+        "commercialStatus": { "type": "string", "enum": ["Disponível", "Reservado", "Vendido"] },
+        "showPrice": { "type": "boolean" },
+        "stockQty": { "type": "number" },
+        "available": { "type": "boolean" },
+        "publicationStatus": { "type": "string", "enum": ["rascunho", "revisao", "publicado"] },
+        "active": { "type": "boolean" },
+        "featured": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "viewsCount": { "type": "number" },
+        "imageUrls": { "type": "array" },
+        "imageMetadata": { "type": "array" },
+        "fieldProvenance": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": [
+        "id", "name", "brandId", "brandName", "model", "categoryId", "categoryName",
+        "condition", "yearKnown", "isRareOrVintage", "partZone", "description",
+        "price", "showPrice", "stockQty", "available", "active", "featured",
+        "isDemo", "viewsCount", "imageUrls", "createdAt", "updatedAt", "updatedBy"
+      ]
+    },
+    "ProductImage": {
+      "title": "ProductImage",
+      "description": "Metadados de fotografia vinculada a produto",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "url": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "alt": { "type": "string", "maxLength": 200 },
+        "componentTag": { "type": "string", "maxLength": 80 },
+        "visualNotes": { "type": "string", "maxLength": 400 },
+        "isPrimary": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "uploadedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "productId", "url", "isPrimary", "sortOrder", "uploadedBy", "createdAt"]
+    },
+    "Inventory": {
+      "title": "Inventory",
+      "description": "Controle de estoque por produto",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sku": { "type": "string", "maxLength": 64 },
+        "quantity": { "type": "number" },
+        "minStock": { "type": "number" },
+        "location": { "type": "string", "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "productId", "sku", "quantity", "minStock", "updatedAt", "updatedBy"]
+    },
+    "Quote": {
+      "title": "Quote",
+      "description": "Solicitação de orçamento comercial",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "protocol": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "customerPhone": { "type": "string", "minLength": 6, "maxLength": 40 },
+        "customerEmail": { "type": "string", "format": "email", "maxLength": 180 },
+        "productId": { "type": "string", "maxLength": 128 },
+        "productName": { "type": "string", "maxLength": 180 },
+        "subject": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "message": { "type": "string", "minLength": 2, "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["Recebido", "Em análise", "Respondido", "Aprovado", "Fechado", "Cancelado"] },
+        "quotedValue": { "type": "number" },
+        "adminNotes": { "type": "string", "maxLength": 1500 },
+        "history": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": [
+        "id", "protocol", "userId", "customerName", "customerPhone", "customerEmail",
+        "subject", "message", "status", "history", "createdAt", "updatedAt", "updatedBy"
+      ]
+    },
+    "ServiceOrder": {
+      "title": "ServiceOrder",
+      "description": "Ordem de serviço da Oficina JM Drums",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "protocol": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "customerPhone": { "type": "string", "minLength": 6, "maxLength": 40 },
+        "customerEmail": { "type": "string", "format": "email", "maxLength": 180 },
+        "instrumentType": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "brandModel": { "type": "string", "maxLength": 160 },
+        "problemDescription": { "type": "string", "minLength": 4, "maxLength": 2000 },
+        "desiredService": { "type": "string", "minLength": 2, "maxLength": 1000 },
+        "imageUrls": { "type": "array" },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Solicitação recebida",
+            "Em análise",
+            "Orçamento preparado",
+            "Aguardando aprovação",
+            "Serviço aprovado",
+            "Em manutenção",
+            "Finalizado",
+            "Disponível para retirada",
+            "Entregue",
+            "Cancelado"
+          ]
+        },
+        "estimatedValue": { "type": "number" },
+        "workPerformed": { "type": "string", "maxLength": 2000 },
+        "technicianNotes": { "type": "string", "maxLength": 1500 },
+        "history": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": [
+        "id", "protocol", "userId", "customerName", "customerPhone", "customerEmail",
+        "instrumentType", "problemDescription", "desiredService", "imageUrls",
+        "status", "history", "createdAt", "updatedAt", "updatedBy"
+      ]
+    },
+    "ServiceImage": {
+      "title": "ServiceImage",
+      "description": "Fotografia anexada a ordem de serviço",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "serviceOrderId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "url": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "stage": { "type": "string", "enum": ["entrada", "diagnostico", "execucao", "finalizado"] },
+        "uploadedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "serviceOrderId", "url", "stage", "uploadedBy", "createdAt"]
+    },
+    "Favorite": {
+      "title": "Favorite",
+      "description": "Produto favoritado pelo cliente",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "productId", "createdAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Pedido registrado quando comércio transacional estiver habilitado",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "protocol": { "type": "string", "minLength": 4, "maxLength": 40 },
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "items": { "type": "array" },
+        "totalValue": { "type": "number" },
+        "status": { "type": "string", "enum": ["Registrado", "Confirmado", "Pronto para retirada", "Entregue", "Cancelado"] },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "protocol", "userId", "items", "totalValue", "status", "createdAt", "updatedAt"]
+    },
+    "Banner": {
+      "title": "Banner",
+      "description": "Banner editorial e promocional da homepage",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "subtitle": { "type": "string", "maxLength": 400 },
+        "ctaLabel": { "type": "string", "maxLength": 60 },
+        "ctaRoute": { "type": "string", "maxLength": 200 },
+        "imageUrl": { "type": "string", "maxLength": 1000 },
+        "active": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "active", "sortOrder", "isDemo", "createdAt", "updatedAt"]
+    },
+    "ContentPost": {
+      "title": "ContentPost",
+      "description": "Vídeo demonstrativo, comparativo ou dica de manutenção",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Demonstrações de baterias",
+            "Comparações de sonoridade",
+            "Apresentação de produtos",
+            "Demonstrações de pratos",
+            "Dicas de manutenção",
+            "Instrumentos vintage",
+            "Novidades"
+          ]
+        },
+        "summary": { "type": "string", "maxLength": 600 },
+        "body": { "type": "string", "maxLength": 4000 },
+        "videoUrl": { "type": "string", "maxLength": 1000 },
+        "thumbnailUrl": { "type": "string", "maxLength": 1000 },
+        "featured": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "isDemo": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "title", "category", "summary", "featured", "active", "isDemo", "createdAt", "updatedAt", "updatedBy"]
+    },
+    "Settings": {
+      "title": "Settings",
+      "description": "Configurações institucionais da JM Drums ABC",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "maxLength": 120 },
+        "tradeName": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "whatsappNumber": { "type": "string", "maxLength": 30 },
+        "address": { "type": "string", "maxLength": 240 },
+        "instagramUrl": { "type": "string", "maxLength": 240 },
+        "storeHours": { "type": "string", "maxLength": 240 },
+        "transactionalCommerceEnabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["id", "companyName", "tradeName", "phone", "whatsappNumber", "address", "instagramUrl", "transactionalCommerceEnabled", "updatedAt", "updatedBy"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Registro imutável de alterações administrativas",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorEmail": { "type": "string", "maxLength": 180 },
+        "actorRole": { "type": "string", "enum": ["funcionario", "administrador"] },
+        "action": { "type": "string", "maxLength": 80 },
+        "targetCollection": { "type": "string", "maxLength": 60 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "actorUid", "actorEmail", "actorRole", "action", "targetCollection", "targetId", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Perfis de clientes e equipe JM Drums ABC"
+    },
+    "/roles/{userId}": {
+      "schema": { "$ref": "#/entities/RoleAssignment" },
+      "description": "Papéis RBAC (cliente, funcionario, administrador)"
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Categorias do catálogo digital"
+    },
+    "/brands/{brandId}": {
+      "schema": { "$ref": "#/entities/Brand" },
+      "description": "Marcas cadastradas"
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Catálogo de baterias, caixas, pratos, peles, ferragens e peças"
+    },
+    "/product_images/{imageId}": {
+      "schema": { "$ref": "#/entities/ProductImage" },
+      "description": "Galeria de imagens vinculadas aos produtos"
+    },
+    "/inventory/{inventoryId}": {
+      "schema": { "$ref": "#/entities/Inventory" },
+      "description": "Controle de estoque de itens"
+    },
+    "/quotes/{quoteId}": {
+      "schema": { "$ref": "#/entities/Quote" },
+      "description": "Solicitações de orçamento comercial"
+    },
+    "/service_orders/{orderId}": {
+      "schema": { "$ref": "#/entities/ServiceOrder" },
+      "description": "Ordens de serviço da Oficina JM Drums"
+    },
+    "/service_images/{imageId}": {
+      "schema": { "$ref": "#/entities/ServiceImage" },
+      "description": "Fotografias das etapas de manutenção da oficina"
+    },
+    "/favorites/{favId}": {
+      "schema": { "$ref": "#/entities/Favorite" },
+      "description": "Favoritos do cliente"
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Pedidos de compra quando comércio transacional estiver habilitado"
+    },
+    "/banners/{bannerId}": {
+      "schema": { "$ref": "#/entities/Banner" },
+      "description": "Banners da página inicial"
+    },
+    "/content_posts/{postId}": {
+      "schema": { "$ref": "#/entities/ContentPost" },
+      "description": "Vídeos, demonstrações, comparativos e dicas de manutenção"
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/Settings" },
+      "description": "Configurações institucionais e flags operacionais"
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Trilha de auditoria administrativa"
+    }
+  }
+}
